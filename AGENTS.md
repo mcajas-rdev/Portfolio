@@ -25,7 +25,23 @@ Consulta la skill correspondiente antes de implementar cambios en cada área:
 
 ---
 
-## 3. Reglas No Negociables del Repositorio
+## 3. Flujo de Trabajo Git y Reglas de Senior Software Engineer
+
+1. **PROHIBIDO tocar el historial de Git (commits / push):** Ningún agente tiene permiso para ejecutar `git commit`, `git push`, `git merge`, `git rebase`, `git tag` ni `git reset --hard`. El control de commits y subidas al remoto corresponde **exclusivamente al autor del repositorio**.
+2. **Trabajo obligatorio en ramas de feature:** Nunca implementes funcionalidades directamente sobre `main`. Antes de empezar una tarea nueva:
+   - Comprueba el estado con `git status` y `git branch`.
+   - Si hay cambios sin commitear en el árbol de trabajo o `main` aún no tiene un commit inicial, **detente y avisa al usuario** antes de crear ramas.
+   - Crea y cámbiate a una rama descriptiva siguiendo convención estándar (`feat/<nombre>`, `fix/<nombre>`, `refactor/<nombre>`, `docs/<nombre>`).
+3. **Entrega profesional al terminar cada feature:** Deja los cambios listos en la rama correspondiente (sin commitear) y entrega al usuario:
+   - Nombre de la rama creada.
+   - Resumen conciso de archivos creados/modificados y decisiones técnicas tomadas.
+   - Resultado de `npm run typecheck`, `npm run lint` y `npm run build`.
+   - Un mensaje de commit sugerido en formato *Conventional Commits* para que el autor haga el commit cuando revise el diff.
+4. **Criterio Senior en código:** TypeScript estricto sin `any` innecesarios, componentes pequeños con una sola responsabilidad, cero código muerto, accesibilidad real en UI y respeto absoluto al presupuesto de rendimiento.
+
+---
+
+## 4. Reglas No Negociables del Repositorio
 
 1. **Modo Clásico siempre aislado del 3D:** Nunca importes `three` o `@react-three/*` de forma estática desde `App.tsx`, `RetroHud.tsx` o `ClassicPortfolio.tsx`. La escena 3D debe permanecer detrás de `React.lazy`.
 2. **Única fuente de verdad bilingüe:** Todo contenido visible del portfolio debe vivir en `src/data/` y `src/i18n/translations.ts` con soporte completo para `es` y `en`. No hardcodees textos en un solo idioma en los componentes.
