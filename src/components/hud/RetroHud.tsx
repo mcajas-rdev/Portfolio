@@ -1,0 +1,151 @@
+import { FileDown, Github, Globe, Lightbulb, Linkedin, Mail, Volume2, VolumeX } from 'lucide-react';
+import { playSfx } from '@/audio/sfx';
+import { profile } from '@/data';
+import { useI18n } from '@/i18n/useI18n';
+import { usePortfolioStore } from '@/store/usePortfolioStore';
+import type { BoxId } from '@/types/portfolio';
+
+const BOX_ORDER: BoxId[] = ['education', 'experience', 'projects', 'hobbies'];
+
+export function RetroHud() {
+  const { locale, toggleLocale, t } = useI18n();
+  const mode = usePortfolioStore((s) => s.mode);
+  const activeBox = usePortfolioStore((s) => s.activeBox);
+  const soundEnabled = usePortfolioStore((s) => s.soundEnabled);
+  const lightOn = usePortfolioStore((s) => s.lightOn);
+  const toggleMode = usePortfolioStore((s) => s.toggleMode);
+  const toggleSound = usePortfolioStore((s) => s.toggleSound);
+  const toggleLight = usePortfolioStore((s) => s.toggleLight);
+  const openBox = usePortfolioStore((s) => s.openBox);
+  const setIntroPhase = usePortfolioStore((s) => s.setIntroPhase);
+
+  const handleBoxJump = (boxId: BoxId) => {
+    setIntroPhase('ready');
+    playSfx('boxOpen');
+    openBox(boxId);
+  };
+
+  return (
+    <header className="fixed inset-x-0 top-0 z-30 border-b border-stone-800/90 bg-stone-950/90 backdrop-blur-md">
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+        {/* Brand */}
+        <div className="flex items-center gap-2.5">
+          <img
+            src={profile.avatarUrl}
+            alt={profile.name}
+            className="pixelated h-8 w-8 rounded border border-amber-400/60"
+          />
+          <div className="leading-tight">
+            <p className="font-pixel text-xs text-amber-300">{profile.shortName}</p>
+            <p className="font-mono text-[10px] text-stone-400">{profile.role[locale]}</p>
+          </div>
+        </div>
+
+        {/* Quick box navigation (visible in 3D game mode) */}
+        {mode === 'game' && (
+          <nav aria-label="Quick box navigation" className="hidden items-center gap-1 lg:flex">
+            {BOX_ORDER.map((boxId) => (
+              <button
+                key={boxId}
+                type="button"
+                onClick={() => handleBoxJump(boxId)}
+                className={`cursor-pointer rounded border px-2.5 py-1 font-pixel text-[10px] transition ${
+                  activeBox === boxId
+                    ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                    : 'border-stone-800 bg-stone-900/70 text-stone-300 hover:border-stone-600 hover:text-white'
+                }`}
+              >
+                {t.hud.boxes[boxId]}
+              </button>
+            ))}
+          </nav>
+        )}
+
+        {/* Direct contact + controls */}
+        <div className="flex items-center gap-1.5">
+          <a
+            href={profile.links.github}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="GitHub"
+            className="rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
+          >
+            <Github className="h-3.5 w-3.5" />
+          </a>
+          <a
+            href={profile.links.linkedin}
+            target="_blank"
+            rel="noreferrer"
+            aria-label="LinkedIn"
+            className="rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
+          >
+            <Linkedin className="h-3.5 w-3.5" />
+          </a>
+          <a
+            href={profile.links.email}
+            aria-label="Email"
+            className="rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
+          >
+            <Mail className="h-3.5 w-3.5" />
+          </a>
+          <a
+            href={profile.links.cv[locale]}
+            download
+            className="hidden items-center gap-1 rounded border border-emerald-500/50 bg-emerald-500/10 px-2.5 py-1 font-mono text-[11px] font-medium text-emerald-300 transition hover:bg-emerald-500/20 sm:inline-flex"
+          >
+            <FileDown className="h-3.5 w-3.5" />
+            {t.hud.downloadCv}
+          </a>
+
+          <button
+            type="button"
+            onClick={toggleLocale}
+            title="ES / EN"
+            className="inline-flex cursor-pointer items-center gap-1 rounded border border-stone-800 px-2 py-1 font-mono text-[11px] text-stone-300 transition hover:border-stone-600 hover:text-white"
+          >
+            <Globe className="h-3.5 w-3.5" />
+            {locale.toUpperCase()}
+          </button>
+
+          {mode === 'game' && (
+            <>
+              <button
+                type="button"
+                onClick={() => {
+                  toggleLight();
+                  playSfx('lightSwitch');
+                }}
+                title={t.hud.lightToggle}
+                aria-label={t.hud.lightToggle}
+                className={`cursor-pointer rounded border p-1.5 transition ${
+                  lightOn
+                    ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
+                    : 'border-stone-800 text-stone-400 hover:text-white'
+                }`}
+              >
+                <Lightbulb className="h-3.5 w-3.5" />
+              </button>
+              <button
+                type="button"
+                onClick={toggleSound}
+                title={soundEnabled ? t.hud.soundOn : t.hud.soundOff}
+                aria-label={soundEnabled ? t.hud.soundOn : t.hud.soundOff}
+                className="cursor-pointer rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
+              >
+                {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              </button>
+            </>
+          )}
+
+          <button
+            type="button"
+            onClick={toggleMode}
+            className="cursor-pointer rounded border border-amber-400/60 bg-amber-400/15 px-2.5 py-1 font-pixel text-[10px] text-amber-200 transition hover:bg-amber-400/25"
+          >
+            {mode === 'game' ? t.hud.classicMode : t.hud.gameMode}
+          </button>
+        </div>
+      </div>
+    </header>
+  );
+}
