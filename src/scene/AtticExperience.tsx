@@ -1,11 +1,13 @@
 import { useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
-import { playSfx } from '@/audio/sfx';
+import { IntroEntryScreen, SkipIntroButton } from '@/components/intro/IntroOverlay';
 import { useI18n } from '@/i18n/useI18n';
 import { AtticRoom } from '@/scene/AtticRoom';
 import { BASE_FOV, CAMERA_HOME_POSITION } from '@/scene/cameraFraming';
 import { CameraRig } from '@/scene/CameraRig';
+import { IntroDirector } from '@/scene/intro/IntroDirector';
+import type { IntroClock } from '@/scene/intro/introTimeline';
 import { PaperPlayer } from '@/scene/PaperPlayer';
 import { ATTIC_SPAWN_POINT } from '@/scene/physics/aabb';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
@@ -16,16 +18,13 @@ import { usePortfolioStore } from '@/store/usePortfolioStore';
  */
 export default function AtticExperience() {
   const playerPosRef = useRef(new THREE.Vector3(...ATTIC_SPAWN_POINT.position));
+  // Stable DOM target for every drei <Html> label (see AtticBox): created before the 3D tree renders
+  const labelLayerRef = useRef<HTMLDivElement>(null);
+  const introClock = useRef<IntroClock>({ phase: usePortfolioStore.getState().introPhase, time: 0 });
   const { t } = useI18n();
   const introPhase = usePortfolioStore((s) => s.introPhase);
   const activeBox = usePortfolioStore((s) => s.activeBox);
-  const setIntroPhase = usePortfolioStore((s) => s.setIntroPhase);
-  const setMode = usePortfolioStore((s) => s.setMode);
-
-  const handlePullCord = () => {
-    playSfx('lightSwitch');
-    setIntroPhase('ready');
-  };
+  const cinematicPlaying = introPhase === 'entering' || introPhase === 'pulling' || introPhase === 'transition';
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-stone-950">
@@ -37,35 +36,16 @@ export default function AtticExperience() {
       >
         <color attach="background" args={['#140e0a']} />
         <fog attach="fog" args={['#140e0a', 13, 24]} />
-        <AtticRoom />
-        <PaperPlayer playerPosRef={playerPosRef} />
-        <CameraRig playerPosRef={playerPosRef} />
+        <AtticRoom labelLayer={labelLayerRef} />
+        <IntroDirector clock={introClock} />
+        <PaperPlayer playerPosRef={playerPosRef} introClock={introClock} />
+        <CameraRig playerPosRef={playerPosRef} introClock={introClock} />
       </Canvas>
+      <div ref={labelLayerRef} className="pointer-events-none absolute inset-0 overflow-hidden" />
 
-      {/* Skippable 2-second attic lightbulb intro overlay */}
-      {introPhase === 'dark' && (
-        <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-6 bg-stone-950/80 px-6 text-center backdrop-blur-[2px]">
-          <img
-            src="/brand/logo.jpeg"
-            alt="Mario Cajas DEV Logo"
-            className="pixelated h-28 w-28 rounded-xl border-2 border-amber-400/70 shadow-2xl"
-          />
-          <button
-            type="button"
-            onClick={handlePullCord}
-            className="cursor-pointer rounded-lg border-2 border-amber-400 bg-amber-400/15 px-6 py-3 font-pixel text-sm text-amber-200 shadow-lg transition hover:scale-105 hover:bg-amber-400/25"
-          >
-            {t.intro.pullCord}
-          </button>
-          <button
-            type="button"
-            onClick={() => setMode('classic')}
-            className="cursor-pointer text-xs text-stone-400 underline underline-offset-4 transition hover:text-stone-200"
-          >
-            {t.intro.skipToClassic}
-          </button>
-        </div>
-      )}
+      {/* ~3.5 s first-person intro: climb the stairwell, tug the bulb cord, glide to 3rd person */}
+      {introPhase === 'dark' && <IntroEntryScreen />}
+      {cinematicPlaying && <SkipIntroButton />}
 
       {/* Subtle bottom controls hint once lit */}
       {introPhase === 'ready' && !activeBox && (

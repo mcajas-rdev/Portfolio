@@ -56,13 +56,15 @@ export const TRAPDOOR_LAYOUT = {
   hinge: { x: 0.65, y: 0.05, z: 3.2 },
   /** Hatch rotation about its hinge (Z axis): closed covers the opening, open rests on the floor. */
   hatchClosedAngle: 0,
+  /** Intro entry screen: leaf propped just short of upright, leaning over the opening. */
+  hatchProppedAngle: -Math.PI * 0.42,
   hatchOpenAngle: -Math.PI * 0.985,
 } as const;
 
 /** Player start, right in front of the stairwell and facing the boxes (also the #4B handoff pose). */
 export const ATTIC_SPAWN_POINT = {
   position: [0, 0, 1.7],
-  /** First-person eye and look target for the #4B climb-in intro. */
+  /** First-person eye and look target for the climb-in intro (see scene/intro/introTimeline). */
   eye: [0, 1.1, 1.7],
   lookAt: [0, 0.9, BACK_ROW_Z],
 } as const satisfies Record<string, readonly [number, number, number]>;

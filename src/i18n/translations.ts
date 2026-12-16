@@ -11,7 +11,12 @@ export interface UiDictionary {
     boxes: Record<BoxId, string>;
   };
   intro: {
-    pullCord: string;
+    enterAttic: string;
+    retroSound: string;
+    soundHint: string;
+    soundStateOn: string;
+    soundStateOff: string;
+    skipIntro: string;
     skipToClassic: string;
     controlsHint: string;
   };
@@ -69,7 +74,12 @@ export const translations: Record<Locale, UiDictionary> = {
       },
     },
     intro: {
-      pullCord: 'Tira de la cuerda para encender el desván',
+      enterAttic: 'Entrar al desván',
+      retroSound: 'Sonido retro',
+      soundHint: 'Trampilla, escaleras que crujen y el clic de la bombilla',
+      soundStateOn: 'ON',
+      soundStateOff: 'OFF',
+      skipIntro: 'Saltar intro (ESC)',
       skipToClassic: 'Ir directo al Modo Clásico',
       controlsHint: 'WASD / Flechas para moverte · Espacio para saltar · Clic en una caja para abrirla',
     },
@@ -129,7 +139,12 @@ export const translations: Record<Locale, UiDictionary> = {
       },
     },
     intro: {
-      pullCord: 'Pull the cord to light up the attic',
+      enterAttic: 'Enter the attic',
+      retroSound: 'Retro sound',
+      soundHint: 'Trapdoor, creaky stairs and the bulb click',
+      soundStateOn: 'ON',
+      soundStateOff: 'OFF',
+      skipIntro: 'Skip intro (ESC)',
       skipToClassic: 'Skip to Classic Mode',
       controlsHint: 'WASD / Arrows to move · Space to jump · Click any box to open it',
     },

@@ -1,5 +1,5 @@
 import { FileDown, Github, Globe, Lightbulb, Linkedin, Mail, Volume2, VolumeX } from 'lucide-react';
-import { playSfx } from '@/audio/sfx';
+import { playSfx, unlockAudio } from '@/audio/sfx';
 import { profile } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
@@ -17,10 +17,11 @@ export function RetroHud() {
   const toggleSound = usePortfolioStore((s) => s.toggleSound);
   const toggleLight = usePortfolioStore((s) => s.toggleLight);
   const openBox = usePortfolioStore((s) => s.openBox);
-  const setIntroPhase = usePortfolioStore((s) => s.setIntroPhase);
+  const skipIntro = usePortfolioStore((s) => s.skipIntro);
 
   const handleBoxJump = (boxId: BoxId) => {
-    setIntroPhase('ready');
+    // A quick jump always completes the intro cleanly (lit attic, controls unlocked)
+    skipIntro();
     playSfx('boxOpen');
     openBox(boxId);
   };
@@ -127,7 +128,10 @@ export function RetroHud() {
               </button>
               <button
                 type="button"
-                onClick={toggleSound}
+                onClick={() => {
+                  if (!soundEnabled) unlockAudio();
+                  toggleSound();
+                }}
                 title={soundEnabled ? t.hud.soundOn : t.hud.soundOff}
                 aria-label={soundEnabled ? t.hud.soundOn : t.hud.soundOff}
                 className="cursor-pointer rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
