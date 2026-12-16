@@ -66,11 +66,21 @@ export interface ProjectItem {
   emblem?: ProjectEmblem;
 }
 
+/** RPG item-sheet stats shown in Box 4 (optional: Classic Mode only reads title/subtitle/description). */
+export interface HobbyAttributes {
+  category: LocalizedText;
+  ritual: LocalizedText;
+  effect: LocalizedText;
+}
+
 export interface HobbyItem {
   id: string;
   title: LocalizedText;
   subtitle: LocalizedText;
   description: LocalizedText;
   accentColor: string;
-  voxelModelId: 'friends-frame' | 'dumbbell' | 'padel-racket' | 'retro-gamepad';
+  voxelModelId: HobbyModelId;
+  attributes?: HobbyAttributes;
 }
+
+export type HobbyModelId = 'friends-frame' | 'dumbbell' | 'padel-racket' | 'retro-gamepad';
