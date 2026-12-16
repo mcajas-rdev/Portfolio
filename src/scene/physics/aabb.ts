@@ -85,3 +85,34 @@ export function findNearestInteractableBox(
 
   return nearest;
 }
+
+/** Look-up without allocating a closure (safe to call inside useFrame). */
+export function getBoxLayout(id: BoxId): Aabb2D | null {
+  for (const box of ATTIC_BOX_LAYOUT) {
+    if (box.id === id) return box;
+  }
+  return null;
+}
+
+export interface ApproachPoint {
+  x: number;
+  z: number;
+  /** Direction the player must face to look at the box (1 = right, -1 = left). */
+  facing: 1 | -1;
+}
+
+const APPROACH_SIDE = 1.2;
+const APPROACH_FRONT = 1.1;
+
+/**
+ * Spot diagonally in front of a box, on the room-centre side, where the player stands to open it.
+ * Writes into `out` so it can run every frame without allocations. Kept clear of the box AABB
+ * (≥ player radius) and inside ATTIC_BOUNDS for the current layout.
+ */
+export function getBoxApproachPoint(box: Aabb2D, out: ApproachPoint): ApproachPoint {
+  const side = box.x < 0 ? 1 : -1;
+  out.x = box.x + side * APPROACH_SIDE;
+  out.z = box.z + APPROACH_FRONT;
+  out.facing = side === 1 ? -1 : 1;
+  return out;
+}
