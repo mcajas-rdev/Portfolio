@@ -1,27 +1,47 @@
 import type { EducationItem } from '@/types/portfolio';
 
-// TODO: Replace with Mario's real academic background
 export const education: EducationItem[] = [
   {
-    id: 'software-engineering-degree',
-    institution: 'Universidad (Ejemplo — Editar)',
+    id: 'upm-software-engineering',
+    institution: 'Universidad Politécnica de Madrid (UPM)',
     degree: {
-      es: 'Grado en Ingeniería Informática / del Software',
-      en: 'B.Sc. in Software Engineering / Computer Science',
+      es: 'Grado en Ingeniería del Software',
+      en: 'B.Sc. in Software Engineering',
     },
     period: {
-      es: '2020 — 2024',
-      en: '2020 — 2024',
+      es: 'Sep 2026 — Jun 2030',
+      en: 'Sep 2026 — Jun 2030',
     },
-    location: 'España',
+    location: 'Madrid',
     highlights: {
       es: [
-        'Especialización en ingeniería de software, arquitectura y sistemas distribuidos.',
-        'Trabajo de Fin de Grado centrado en aplicaciones web modernas de alto rendimiento.',
+        'Formación universitaria en ingeniería del software, arquitectura de sistemas, algoritmos y metodologías de desarrollo profesional (en curso).',
       ],
       en: [
-        'Focused on software engineering, architecture, and distributed systems.',
-        'Capstone thesis focused on high-performance modern web applications.',
+        'University training in software engineering, systems architecture, algorithms and professional development methodologies (in progress).',
+      ],
+    },
+  },
+  {
+    id: 'ies-tetuan-daw',
+    institution: 'I.E.S. Tetuán de las Victorias',
+    degree: {
+      es: 'CFGS en Desarrollo de Aplicaciones Web (DAW)',
+      en: 'Higher National Diploma in Web Application Development (DAW)',
+    },
+    period: {
+      es: 'Sep 2024 — Jun 2026',
+      en: 'Sep 2024 — Jun 2026',
+    },
+    location: 'Madrid',
+    highlights: {
+      es: [
+        'Fundamentos sólidos en Java, JavaScript, TypeScript y PHP.',
+        'Arquitectura web cliente-servidor, bases de datos, seguridad tecnológica y despliegue web.',
+      ],
+      en: [
+        'Solid foundations in Java, JavaScript, TypeScript and PHP.',
+        'Client-server web architecture, databases, technology security and web deployment.',
       ],
     },
   },

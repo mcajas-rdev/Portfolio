@@ -8,19 +8,18 @@ export const profile: ProfileData = {
     en: 'Software Engineer',
   },
   tagline: {
-    es: 'Construyo software rápido, limpio y memorable — bienvenido a mi desván de cajas.',
-    en: 'I build fast, clean, memorable software — welcome to my attic of boxes.',
+    es: 'Desarrollador Full Stack y estudiante de Ingeniería del Software (UPM). Construyo productos web rápidos, limpios y pensados para producción — desde plataformas reales para clientes hasta este desván 3D.',
+    en: 'Full-Stack Web Developer & Software Engineering student (UPM). I build fast, clean, production-ready web products — from real client platforms to this 3D attic.',
   },
   location: {
-    es: 'España',
-    en: 'Spain',
+    es: 'Madrid, España',
+    en: 'Madrid, Spain',
   },
   avatarUrl: '/brand/logo.jpeg',
   links: {
-    // TODO: Replace with Mario's real URLs & CV PDF paths inside public/cv/
-    github: 'https://github.com/mcajas',
-    linkedin: 'https://linkedin.com/in/mario-cajas',
-    email: 'mailto:hello@mariocajas.dev',
+    github: 'https://github.com/mcajas-rdev',
+    linkedin: 'https://www.linkedin.com/in/mariocajasrodriguez/',
+    email: 'mailto:mario@mcajas-r.dev',
     cv: {
       es: '/cv/Mario_Cajas_CV_ES.pdf',
       en: '/cv/Mario_Cajas_CV_EN.pdf',

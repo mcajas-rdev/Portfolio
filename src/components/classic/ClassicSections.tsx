@@ -7,6 +7,7 @@ import { sectionAnchor } from '@/components/classic/classicNav';
 import type { BoxId, HobbyAttributes } from '@/types/portfolio';
 
 function StackChips({ stack }: { stack: string[] }) {
+  if (stack.length === 0) return null;
   return (
     <ul aria-label="Stack" className="flex flex-wrap gap-1.5">
       {stack.map((tech) => (
@@ -95,50 +96,75 @@ export function EducationSection() {
 }
 
 export function ProjectsSection() {
-  const { t, pick } = useI18n();
+  const { locale, t, pick } = useI18n();
   return (
     <ClassicSection id="projects">
-      <ul className="grid gap-4 sm:grid-cols-2">
+      <ul className="space-y-4">
         {projects.map((project) => (
           <li
             key={project.id}
-            className="flex flex-col justify-between gap-4 rounded-lg border border-stone-800 border-t-4 bg-stone-900/50 p-5"
-            style={{ borderTopColor: project.accentColor }}
+            className="space-y-3 rounded-lg border border-stone-800 border-l-4 bg-stone-900/50 p-5 sm:p-6"
+            style={{ borderLeftColor: project.accentColor }}
           >
-            <div className="space-y-2">
-              <h3 className="text-base font-semibold text-white">{project.name}</h3>
-              <p className="text-sm text-stone-300">{pick(project.tagline)}</p>
-              <p className="text-sm leading-relaxed text-stone-400">{pick(project.description)}</p>
-            </div>
-            <div className="space-y-3">
-              <StackChips stack={project.stack} />
-              {(project.repoUrl || project.liveUrl) && (
-                <div className="flex gap-4">
-                  {project.repoUrl && (
-                    <a
-                      href={project.repoUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs text-emerald-300 hover:underline"
-                    >
-                      <Github aria-hidden="true" className="h-3.5 w-3.5" />
-                      {t.boxes.viewRepo}
-                    </a>
-                  )}
-                  {project.liveUrl && (
-                    <a
-                      href={project.liveUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 font-mono text-xs text-sky-300 hover:underline"
-                    >
-                      <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
-                      {t.boxes.viewDemo}
-                    </a>
-                  )}
-                </div>
+            <div className="flex items-start justify-between gap-4">
+              <div className="min-w-0 space-y-1.5">
+                <h3 className="text-lg font-semibold text-white">{project.name}</h3>
+                {project.status && (
+                  <p className="inline-flex items-center gap-1.5 rounded-full border border-stone-700 bg-stone-950 px-2.5 py-0.5 text-xs text-stone-300">
+                    <span aria-hidden="true" className="h-1.5 w-1.5 rounded-full" style={{ backgroundColor: project.accentColor }} />
+                    <span className="sr-only">{t.crt.statusLabel}: </span>
+                    {pick(project.status)}
+                  </p>
+                )}
+              </div>
+              {project.logoUrl && (
+                // Navy artwork on transparency: a light plate keeps it legible on the dark page
+                <span className="shrink-0 rounded-md bg-stone-100 px-2 py-1.5">
+                  <img
+                    src={project.logoUrl}
+                    alt={t.crt.logoAlt.replace('{name}', project.name)}
+                    width={320}
+                    height={267}
+                    loading="lazy"
+                    className="block h-11 w-auto sm:h-14"
+                  />
+                </span>
               )}
             </div>
+            <p className="text-sm font-medium text-stone-200">{pick(project.tagline)}</p>
+            <p className="max-w-[70ch] text-sm leading-relaxed text-stone-400">{pick(project.description)}</p>
+            {project.highlights && (
+              <div className="max-w-[75ch]">
+                <Bullets items={project.highlights[locale]} />
+              </div>
+            )}
+            <StackChips stack={project.stack} />
+            {(project.repoUrl || project.liveUrl) && (
+              <div className="flex flex-wrap gap-x-5 gap-y-2 pt-1">
+                {project.repoUrl && (
+                  <a
+                    href={project.repoUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-emerald-300 hover:underline"
+                  >
+                    <Github aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t.boxes.viewRepo}
+                  </a>
+                )}
+                {project.liveUrl && (
+                  <a
+                    href={project.liveUrl}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="inline-flex items-center gap-1 font-mono text-xs text-sky-300 hover:underline"
+                  >
+                    <ExternalLink aria-hidden="true" className="h-3.5 w-3.5" />
+                    {t.boxes.viewDemo}
+                  </a>
+                )}
+              </div>
+            )}
           </li>
         ))}
       </ul>

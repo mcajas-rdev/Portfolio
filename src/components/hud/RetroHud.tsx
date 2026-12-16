@@ -4,6 +4,7 @@ import { profile } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 import type { BoxId } from '@/types/portfolio';
+import { isWebGLAvailable } from '@/utils/webgl';
 
 const BOX_ORDER: BoxId[] = ['education', 'experience', 'projects', 'hobbies'];
 
@@ -20,6 +21,9 @@ export function RetroHud() {
   const toggleLight = usePortfolioStore((s) => s.toggleLight);
   const openBox = usePortfolioStore((s) => s.openBox);
   const skipIntro = usePortfolioStore((s) => s.skipIntro);
+
+  // Without WebGL the 3D attic can't run: no "back to the attic" button that would do nothing (cached probe)
+  const canShowToggle = mode === 'game' || isWebGLAvailable();
 
   const handleBoxJump = (boxId: BoxId) => {
     // A quick jump always completes the intro cleanly (lit attic, controls unlocked)
@@ -144,13 +148,15 @@ export function RetroHud() {
             </>
           )}
 
-          <button
-            type="button"
-            onClick={toggleMode}
-            className="cursor-pointer rounded border border-amber-400/60 bg-amber-400/15 px-2.5 py-1 font-pixel text-[10px] text-amber-200 transition hover:bg-amber-400/25"
-          >
-            {mode === 'game' ? t.hud.classicMode : t.hud.gameMode}
-          </button>
+          {canShowToggle && (
+            <button
+              type="button"
+              onClick={toggleMode}
+              className="cursor-pointer rounded border border-amber-400/60 bg-amber-400/15 px-2.5 py-1 font-pixel text-[10px] text-amber-200 transition hover:bg-amber-400/25"
+            >
+              {mode === 'game' ? t.hud.classicMode : t.hud.gameMode}
+            </button>
+          )}
         </div>
       </div>
     </header>
