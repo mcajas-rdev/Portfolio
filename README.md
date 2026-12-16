@@ -1,6 +1,8 @@
 # Mario Cajas Rodríguez — Portfolio Interactivo 3D (*El Desván de Cajas*)
 
-Portfolio personal de **Mario Cajas Rodríguez (Ingeniero de Software)** construido como un diorama 3D estilo **Paper Mario / HD-2D Voxel** (un desván con 4 cajas que representan distintas áreas de su vida), acompañado de un **Modo Clásico instantáneo** (sin 3D ni animaciones) y soporte **bilingüe (ES / EN)** desde una única fuente de datos.
+Portfolio personal de **Mario Cajas Rodríguez (Desarrollador Web Full Stack · Ingeniería del Software, UPM)** construido como un diorama 3D estilo **Paper Mario / HD-2D Voxel** (un desván con 4 cajas que representan distintas áreas de su vida), acompañado de un **Modo Clásico instantáneo** (sin 3D ni animaciones) y soporte **bilingüe (ES / EN)** desde una única fuente de datos.
+
+**🌐 En producción: [https://mcajas-r.dev](https://mcajas-r.dev)** · Modo Clásico directo: [https://mcajas-r.dev/?mode=classic](https://mcajas-r.dev/?mode=classic)
 
 ![Logo Mario Cajas DEV](public/brand/logo.jpeg)
 
@@ -61,8 +63,8 @@ Consulta [`AGENTS.md`](AGENTS.md) para ver las reglas de uso de estas skills en 
 ### 1. Clonar e instalar dependencias
 
 ```bash
-git clone <url-del-repo>
-cd portfolio
+git clone https://github.com/mcajas-rdev/Portfolio.git
+cd Portfolio
 npm install
 ```
 
@@ -131,7 +133,21 @@ Todo el contenido real (perfil, estudios, experiencia, proyectos y hobbies) vive
 - `src/data/projects.ts` — Caja 3 (Proyectos para el CRT holográfico).
 - `src/data/hobbies.ts` — Caja 4 (Hobbies y objetos voxel del inventario RPG).
 
-Coloca los PDFs de tu currículum en `public/cv/Mario_Cajas_CV_ES.pdf` y `public/cv/Mario_Cajas_CV_EN.pdf`.
+Los CVs descargables viven en `public/cv/Mario_Cajas_CV_ES.pdf` y `public/cv/Mario_Cajas_CV_EN.pdf` (1 página A4 cada uno). Si cambias los datos de `src/data/`, regenera también los PDFs para que no se desincronicen.
+
+---
+
+## Despliegue en Vercel
+
+El sitio es una SPA estática de Vite y se despliega en **Vercel** bajo el dominio **`https://mcajas-r.dev`**.
+
+1. **Importar el repo** en Vercel (*Add New → Project*). La configuración vive en [`vercel.json`](vercel.json): framework `vite`, `npm run build` y salida en `dist/`.
+2. **Dominio:** en *Settings → Domains* añade `mcajas-r.dev` (y `www.mcajas-r.dev` redirigiendo al apex) y crea en tu DNS los registros que indique Vercel.
+3. **Cabeceras** (definidas en `vercel.json`):
+   - `/assets/*` → `Cache-Control: public, max-age=31536000, immutable` (los nombres llevan hash de contenido).
+   - Todas las rutas → `X-Content-Type-Options: nosniff`, `Referrer-Policy: strict-origin-when-cross-origin`, `X-Frame-Options: SAMEORIGIN`.
+4. **SEO:** `index.html` declara la URL canónica, Open Graph y Twitter Card; `public/robots.txt` y `public/sitemap.xml` apuntan a `https://mcajas-r.dev/`.
+5. **Cada push a `main`** genera un despliegue de producción; las ramas y PRs obtienen *Preview Deployments* automáticos. Antes de fusionar: `npm run typecheck && npm run lint && npm run build`.
 
 ---
 

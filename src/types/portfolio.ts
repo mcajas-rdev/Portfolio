@@ -67,6 +67,12 @@ export interface ProjectItem {
   iconLabel: string;
   /** Optional hologram artwork; the CRT falls back to `iconLabel` when absent. */
   emblem?: ProjectEmblem;
+  /** Short status badge (e.g. "In production · Private repo"), shown in the CRT and Classic Mode. */
+  status?: LocalizedText;
+  /** Real brand logo (dark artwork on transparency: always rendered on a light plate). */
+  logoUrl?: string;
+  /** 2–3 concise architecture / challenge highlights. */
+  highlights?: Record<Locale, string[]>;
 }
 
 /** RPG item-sheet stats shown in Box 4 (optional: Classic Mode only reads title/subtitle/description). */

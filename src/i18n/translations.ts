@@ -86,6 +86,10 @@ export interface UiDictionary {
     /** Uses `{current}` and `{total}` placeholders. */
     position: string;
     stackLabel: string;
+    statusLabel: string;
+    highlightsLabel: string;
+    /** Uses the `{name}` placeholder. */
+    logoAlt: string;
     openRepo: string;
     openDemo: string;
   };
@@ -125,7 +129,7 @@ export const translations: Record<Locale, UiDictionary> = {
       experienceSubtitle: 'Trayectoria profesional en ingeniería de software',
       hobbiesSubtitle: 'Inventario personal · Selecciona un objeto para inspeccionarlo',
       viewRepo: 'Código',
-      viewDemo: 'Demo',
+      viewDemo: 'Ver web',
     },
     classic: {
       backToAttic: 'Explorar el Desván 3D',
@@ -185,8 +189,11 @@ export const translations: Record<Locale, UiDictionary> = {
       next: 'Proyecto siguiente',
       position: 'Proyecto {current} de {total}',
       stackLabel: 'Stack técnico',
+      statusLabel: 'Estado del proyecto',
+      highlightsLabel: 'Retos técnicos',
+      logoAlt: 'Logotipo de {name}',
       openRepo: 'Código en GitHub',
-      openDemo: 'Demo en vivo',
+      openDemo: 'Ver en vivo',
     },
   },
   en: {
@@ -222,7 +229,7 @@ export const translations: Record<Locale, UiDictionary> = {
       experienceSubtitle: 'Software engineering career timeline',
       hobbiesSubtitle: 'Personal inventory · Select an item to inspect',
       viewRepo: 'Code',
-      viewDemo: 'Live Demo',
+      viewDemo: 'Visit site',
     },
     classic: {
       backToAttic: 'Explore the 3D Attic',
@@ -282,8 +289,11 @@ export const translations: Record<Locale, UiDictionary> = {
       next: 'Next project',
       position: 'Project {current} of {total}',
       stackLabel: 'Tech stack',
+      statusLabel: 'Project status',
+      highlightsLabel: 'Technical highlights',
+      logoAlt: '{name} logo',
       openRepo: 'Code on GitHub',
-      openDemo: 'Live demo',
+      openDemo: 'Live site',
     },
   },
 };

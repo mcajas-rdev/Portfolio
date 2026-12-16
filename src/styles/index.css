@@ -635,3 +635,27 @@ html {
     scroll-behavior: auto;
   }
 }
+
+/* ── Box 3 · real project details ─────────────────────────────────────────── */
+/* Light label stuck on the tube so dark brand artwork stays readable */
+.crt-logo-plate {
+  display: block;
+  padding: 6px 8px;
+  border-radius: 3px;
+  background: #eef6f2;
+  box-shadow: 0 0 0 1px rgb(141 255 207 / 0.35), 0 0 14px rgb(141 255 207 / 0.18);
+}
+.crt-highlights li {
+  position: relative;
+  padding-left: 1.1rem;
+}
+.crt-highlights li::before {
+  content: '';
+  position: absolute;
+  left: 0.15rem;
+  top: 0.62em;
+  width: 6px;
+  height: 6px;
+  background: var(--color-phosphor);
+  box-shadow: 0 0 6px rgb(141 255 207 / 0.6);
+}

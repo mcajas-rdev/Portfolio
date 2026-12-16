@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { profile } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
+import { isWebGLAvailable } from '@/utils/webgl';
 
 const CONTACT_LINK =
   'inline-flex items-center gap-1.5 rounded-md border border-stone-700 bg-stone-900/60 px-3 py-2 font-mono text-xs text-stone-200 transition hover:border-stone-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
@@ -66,17 +67,20 @@ export function ClassicHero() {
           </ContactLink>
         </nav>
 
-        <button
-          type="button"
-          onClick={() => setMode('game')}
-          className="group inline-flex cursor-pointer items-center gap-1.5 font-pixel text-[10px] text-amber-200 underline decoration-amber-400/50 underline-offset-4 transition hover:text-amber-100 hover:decoration-amber-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
-        >
-          {t.classic.backToAttic}
-          <ArrowUpRight
-            aria-hidden="true"
-            className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
-          />
-        </button>
+        {/* Hidden without WebGL: the 3D attic can't run on this device (cached probe) */}
+        {isWebGLAvailable() && (
+          <button
+            type="button"
+            onClick={() => setMode('game')}
+            className="group inline-flex cursor-pointer items-center gap-1.5 font-pixel text-[10px] text-amber-200 underline decoration-amber-400/50 underline-offset-4 transition hover:text-amber-100 hover:decoration-amber-300 focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-amber-300"
+          >
+            {t.classic.backToAttic}
+            <ArrowUpRight
+              aria-hidden="true"
+              className="h-3.5 w-3.5 transition group-hover:translate-x-0.5 group-hover:-translate-y-0.5 motion-reduce:transition-none"
+            />
+          </button>
+        )}
       </div>
     </header>
   );

@@ -75,7 +75,7 @@ Tipografía: `Inter` para contenido, `JetBrains Mono` para fechas/stack/datos, `
 - [x] Instalación de stack técnico + skills curadas de agentes IA + documentación completa.
 - [x] Estructura de carpetas limpia, datos bilingües ES/EN, Modo Clásico instantáneo y HUD fijo.
 - [x] Escena 3D base del desván, colisiones AABB, cámara diorama, personaje *PaperPlayer* y las 4 vistas de caja funcionales.
-- [ ] Rellenar datos reales en `src/data/` y añadir PDFs de CV en `public/cv/` *(Feature #8)*.
+- [x] Datos reales en `src/data/` (ES/EN) y CVs PDF de 1 página en `public/cv/`.
 - [ ] Spritesheet PNG hecho a mano del personaje (contrato en [`ASSETS_PIPELINE.md`](ASSETS_PIPELINE.md)); hoy es procedural.
 
 ### Fase 2 — Arte Voxel y "Game Feel" Pulido
@@ -83,4 +83,5 @@ Tipografía: `Inter` para contenido, `JetBrains Mono` para fechas/stack/datos, `
 - [x] Intro en primera persona → tercera persona con SFX retro y opción de saltarla.
 - [x] Vistas finales de las 4 cajas (dossier de papel, CRT holográfico, inventario RPG) y objetos 3D que asoman al abrir.
 - [x] Fallback automático a Modo Clásico sin WebGL o si la escena 3D falla.
-- [ ] Despliegue en Cloudflare Pages / Vercel y medición en dispositivos móviles reales.
+- [x] Configuración de despliegue en Vercel (`vercel.json`, SEO/OpenGraph, `robots.txt`, `sitemap.xml`) para `https://mcajas-r.dev`.
+- [ ] Medición en dispositivos móviles reales tras el primer despliegue.

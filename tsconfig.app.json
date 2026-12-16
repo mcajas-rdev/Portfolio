@@ -7,6 +7,9 @@
     "module": "ESNext",
     "skipLibCheck": true,
 
+    /* Only this repo's @types: never inherit phantom types from parent folders (clean CI builds) */
+    "typeRoots": ["./node_modules/@types"],
+
     /* Bundler mode */
     "moduleResolution": "bundler",
     "allowImportingTsExtensions": true,
