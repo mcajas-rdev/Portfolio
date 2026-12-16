@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
@@ -16,6 +16,7 @@ interface AtticBoxProps {
   accentColor: string;
   kit: CrateKit;
   textures: AtticTextures;
+  labelLayer: RefObject<HTMLDivElement | null>;
 }
 
 const LID_SPRING = { stiffness: 210, damping: 13 };
@@ -37,7 +38,7 @@ const BEAM_OPACITY = 0.8;
  * a spring-hinged lid that peeks/bounces on hover or proximity, a themed front emblem
  * and a soft additive glow from inside. Projects adds a blinking LED, Hobbies a pixel star sticker.
  */
-export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxProps) {
+export function AtticBox({ id, position, accentColor, kit, textures, labelLayer }: AtticBoxProps) {
   const { t } = useI18n();
   const invalidate = useThree((state) => state.invalidate);
 
@@ -62,6 +63,7 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
   const openingBox = usePortfolioStore((s) => s.openingBox);
   const introReady = usePortfolioStore((s) => s.introPhase === 'ready');
   const isHighlighted = hoveredBox === id || nearbyBox === id;
+  const labelVisible = introReady && !activeBox && !openingBox;
 
   useEffect(() => {
     return () => {
@@ -227,23 +229,39 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
         )}
       </group>
 
-      {/* Floating retro label, visible with the bulb on or off once inside the attic */}
-      {introReady && !activeBox && !openingBox && (
-        <Html position={[0, 1.85, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
-          <button
-            type="button"
-            onClick={handleSelect}
-            className={`whitespace-nowrap rounded border px-2 py-0.5 font-pixel text-[10px] tracking-wide transition-transform ${
-              isHighlighted
-                ? 'scale-105 border-amber-300 bg-stone-950/95 text-amber-300 shadow-lg'
-                : 'border-stone-700/80 bg-stone-950/80 text-stone-200'
-            }`}
-          >
-            {t.hud.boxes[id]}
-            {nearbyBox === id ? ` · ${t.boxes.interactPrompt}` : ''}
-          </button>
-        </Html>
-      )}
+      {/*
+        Floating retro label, visible with the bulb on or off once inside the attic.
+        - `portal`: a stable target. Without it drei re-runs its mount effect when R3F connects its
+          events (target: canvas parent → events.connected), re-creating the React root on the same
+          element; React 19 defers the old root's unmount, which then wipes the new label
+          (the intermittent missing "1. Estudios" / "removeChild" error).
+        - Always mounted and hidden with CSS instead of mounting 4 roots at once when the intro ends;
+          `invisible` also drops the hidden button from the tab order and the accessibility tree.
+      */}
+      <Html
+        portal={labelLayer as RefObject<HTMLElement>}
+        position={[0, 1.85, 0]}
+        center
+        distanceFactor={11}
+        zIndexRange={[10, 0]}
+      >
+        <button
+          type="button"
+          onClick={handleSelect}
+          tabIndex={labelVisible ? 0 : -1}
+          aria-hidden={!labelVisible}
+          className={`whitespace-nowrap rounded border px-2 py-0.5 font-pixel text-[10px] tracking-wide transition-[opacity,transform] duration-300 ${
+            labelVisible ? 'pointer-events-auto visible opacity-100' : 'pointer-events-none invisible opacity-0'
+          } ${
+            isHighlighted
+              ? 'scale-105 border-amber-300 bg-stone-950/95 text-amber-300 shadow-lg'
+              : 'border-stone-700/80 bg-stone-950/80 text-stone-200'
+          }`}
+        >
+          {t.hud.boxes[id]}
+          {nearbyBox === id ? ` · ${t.boxes.interactPrompt}` : ''}
+        </button>
+      </Html>
     </group>
   );
 }

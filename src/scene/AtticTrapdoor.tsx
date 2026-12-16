@@ -1,7 +1,14 @@
+import { useRef } from 'react';
+import { useFrame } from '@react-three/fiber';
+import type * as THREE from 'three';
+import { playSfx } from '@/audio/sfx';
 import { mergeVoxelBoxes, type VoxelBox } from '@/scene/geometry/voxelGeometry';
+import { easeInCubic, INTRO_TIMING } from '@/scene/intro/introTimeline';
 import { TRAPDOOR_LAYOUT } from '@/scene/physics/aabb';
 import type { AtticTextures } from '@/scene/textures/pixelTextures';
+import { stepSpring, type SpringState } from '@/scene/utils/spring';
 import { useDisposable } from '@/scene/utils/useDisposable';
+import { usePortfolioStore } from '@/store/usePortfolioStore';
 
 interface AtticTrapdoorProps {
   textures: AtticTextures;
@@ -12,6 +19,11 @@ const LEAF_WIDTH = opening.halfW * 2;
 const LEAF_DEPTH = opening.maxZ - opening.minZ;
 const LEAF_THICKNESS = 0.08;
 const IRON = '#4f545b';
+const { hatchProppedAngle, hatchOpenAngle } = TRAPDOOR_LAYOUT;
+/** After the slam the leaf rebounds off the floor and settles (offset toward closed, ≥ 0). */
+const BOUNCE_SPRING = { stiffness: 260, damping: 15 };
+const BOUNCE_IMPULSE = 1.7;
+const FLOOR_RESTITUTION = 0.3;
 
 /**
  * Hatch leaf in hinge space: closed it spans x ∈ [-LEAF_WIDTH, 0] over the opening.
@@ -45,14 +57,57 @@ function createHatchGeometry() {
 
 /**
  * Wooden hatch of the attic stairwell (the stairwell itself is baked into the shell timber).
- * The leaf has its own pivot on the hinge axis, resting open on the floor for now; Feature #4B
- * animates `rotation.z` from TRAPDOOR_LAYOUT.hatchOpenAngle to hatchClosedAngle.
+ * The leaf pivots on its own hinge axis: propped near upright on the entry screen, pushed over at
+ * the start of the climb (accelerating fall → `trapdoor` thud → small rebound) and then resting
+ * open on the floor, matching the stairwell AABB. Skipping the intro lets the fall finish.
  */
 export function AtticTrapdoor({ textures }: AtticTrapdoorProps) {
   const leaf = useDisposable(createHatchGeometry);
+  const pivotRef = useRef<THREE.Group>(null);
+  // Remounting after the intro (e.g. back from Classic Mode) starts with the hatch already open
+  const fallTime = useRef(usePortfolioStore.getState().introPhase === 'dark' ? 0 : Infinity);
+  const bounce = useRef<SpringState>({ value: 0, velocity: 0 });
+
+  useFrame((_, delta) => {
+    const pivot = pivotRef.current;
+    if (!pivot) return;
+    if (usePortfolioStore.getState().introPhase === 'dark') {
+      fallTime.current = 0;
+      pivot.rotation.z = hatchProppedAngle;
+      return;
+    }
+
+    const dt = Math.min(delta, 0.05);
+    const previous = fallTime.current;
+    fallTime.current = previous + dt;
+    const fall = (fallTime.current - INTRO_TIMING.hatchPushAt) / INTRO_TIMING.hatchFall;
+    if (fall < 1) {
+      const k = easeInCubic(Math.max(0, fall));
+      pivot.rotation.z = hatchProppedAngle + (hatchOpenAngle - hatchProppedAngle) * k;
+      return;
+    }
+    if ((previous - INTRO_TIMING.hatchPushAt) / INTRO_TIMING.hatchFall < 1) {
+      // Impact frame: slam + rebound
+      playSfx('trapdoor');
+      bounce.current.velocity = BOUNCE_IMPULSE;
+    }
+
+    const state = bounce.current;
+    if (state.value !== 0 || state.velocity !== 0) {
+      stepSpring(state, 0, BOUNCE_SPRING, dt);
+      if (state.value < 0) {
+        // The leaf cannot sink into the floor: bounce back with some energy lost
+        state.value = 0;
+        state.velocity = Math.abs(state.velocity) * FLOOR_RESTITUTION;
+        if (state.velocity < 0.05) state.velocity = 0;
+      }
+    }
+    pivot.rotation.z = hatchOpenAngle + state.value;
+  });
 
   return (
-    <group position={[hinge.x, hinge.y, hinge.z]} rotation={[0, 0, TRAPDOOR_LAYOUT.hatchOpenAngle]}>
+    // rotation.z is owned by the frame loop above
+    <group ref={pivotRef} position={[hinge.x, hinge.y, hinge.z]}>
       {/* Geometry owned (and disposed) by useDisposable; the declarative material is disposed by R3F */}
       <mesh geometry={leaf} castShadow receiveShadow>
         <meshStandardMaterial map={textures.beam} vertexColors roughness={0.9} />

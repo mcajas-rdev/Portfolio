@@ -5,6 +5,7 @@ import * as THREE from 'three';
 import { playSfx } from '@/audio/sfx';
 import { createDustPool, emitDust } from '@/scene/effects/dustPool';
 import { PlayerDust } from '@/scene/effects/PlayerDust';
+import { INTRO_TIMING, type IntroClock } from '@/scene/intro/introTimeline';
 import {
   ATTIC_OBSTACLES,
   findNearestInteractableBox,
@@ -45,12 +46,22 @@ const ARRIVAL_DISTANCE = 0.2;
 /** Safety net: if the walk is blocked, open anyway after this long. */
 const WALK_TIMEOUT = 3;
 
+/** Pop-in of the cut-out when the intro hands over to the 3rd-person camera. */
+const REVEAL_SPRING = { stiffness: 210, damping: 15 };
+
 const DUST_CAPACITY = 10;
 const DUST_INTERVAL = 0.11;
 const STEP_INTERVAL = 0.28;
 
 interface PaperPlayerProps {
   playerPosRef: React.RefObject<THREE.Vector3>;
+  introClock: React.RefObject<IntroClock>;
+}
+
+/** Hidden while the camera is in first person (it would sit right in front of the lens). */
+function isPlayerRevealed({ phase, time }: IntroClock): boolean {
+  if (phase === 'ready') return true;
+  return phase === 'transition' && time >= INTRO_TIMING.playerRevealAt;
 }
 
 /** Typing fields swallow every game key; focused buttons/links keep Space/Enter for themselves. */
@@ -88,7 +99,7 @@ function createPlayerResources() {
  * - Pixel dust puffs while running and on landing
  * - Box opening choreography: walk to the box, face it, gesture, then reveal the overlay
  */
-export function PaperPlayer({ playerPosRef }: PaperPlayerProps) {
+export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
   const { sheet, depthMaterial } = useDisposable(createPlayerResources);
   const [dustPool] = useState(() => createDustPool(DUST_CAPACITY));
 
@@ -113,11 +124,14 @@ export function PaperPlayer({ playerPosRef }: PaperPlayerProps) {
     time: 0,
   });
   const approach = useRef<ApproachPoint>({ x: 0, z: 0, facing: 1 });
+  const reveal = useRef<SpringState>({ value: isPlayerRevealed(introClock.current) ? 1 : 0, velocity: 0 });
 
   useEffect(() => {
     const keys = keysRef.current;
 
     const onKeyDown = (event: KeyboardEvent) => {
+      // Already consumed elsewhere (e.g. Escape / Space skipping the intro)
+      if (event.defaultPrevented) return;
       const state = usePortfolioStore.getState();
       if (event.code === 'Escape') {
         // Cancels a pending walk, the opening choreography or the open overlay
@@ -168,6 +182,20 @@ export function PaperPlayer({ playerPosRef }: PaperPlayerProps) {
     if (state.activeBox || !root || !flipGroup || !body) return;
 
     const dt = Math.min(delta, 0.05);
+    // --- Intro hand-over: hidden in first person, then a springy pop-in with a dust puff ----
+    if (!isPlayerRevealed(introClock.current)) {
+      root.visible = false;
+      reveal.current.value = 0;
+      reveal.current.velocity = 0;
+      return;
+    }
+    if (!root.visible) {
+      root.visible = true;
+      emitDust(dustPool, playerPosRef.current.x, 0.05, playerPosRef.current.z + 0.05, 6, 1.2);
+    }
+    stepSpring(reveal.current, 1, REVEAL_SPRING, dt);
+    root.scale.setScalar(Math.max(0.001, reveal.current.value));
+
     const pos = playerPosRef.current;
     const playable = state.introPhase === 'ready';
     const opening = state.openingBox;

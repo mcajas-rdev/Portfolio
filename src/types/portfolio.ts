@@ -6,7 +6,11 @@ export type PortfolioMode = 'game' | 'classic';
 
 export type BoxId = 'education' | 'experience' | 'projects' | 'hobbies';
 
-export type IntroPhase = 'dark' | 'lighting' | 'ready';
+/**
+ * First-person attic intro: `dark` (entry screen) → `entering` (climb the stairs) →
+ * `pulling` (tug the bulb cord) → `transition` (glide to the 3rd-person diorama) → `ready`.
+ */
+export type IntroPhase = 'dark' | 'entering' | 'pulling' | 'transition' | 'ready';
 
 export interface ProfileLinks {
   github: string;

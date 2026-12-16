@@ -4,6 +4,7 @@ import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { playSfx } from '@/audio/sfx';
 import { useI18n } from '@/i18n/useI18n';
+import { BULB_LAYOUT } from '@/scene/geometry/bulbLayout';
 import { mergeVoxelBoxes } from '@/scene/geometry/voxelGeometry';
 import type { AtticTextures } from '@/scene/textures/pixelTextures';
 import { stepSpring, type SpringState } from '@/scene/utils/spring';
@@ -13,11 +14,10 @@ import { usePortfolioStore } from '@/store/usePortfolioStore';
 interface AtticBulbProps {
   textures: AtticTextures;
   lightLevel: RefObject<number>;
+  labelLayer: RefObject<HTMLDivElement | null>;
 }
 
-const RIG_POSITION: [number, number, number] = [0, 5.2, 0];
-const BULB_Y = -1.66;
-const CORD_ANCHOR: [number, number, number] = [0.12, -1.5, 0];
+const { rig: RIG_POSITION, bulbY: BULB_Y, cordAnchor: CORD_ANCHOR, ringCenterY: RING_Y } = BULB_LAYOUT;
 const CONE_RADIUS = 2.3;
 const CONE_HEIGHT = 3.3;
 const SPOT_INTENSITY = 30;
@@ -26,6 +26,12 @@ const CONE_OPACITY = 0.45;
 
 const PULL_SPRING = { stiffness: 240, damping: 11 };
 const SWING_SPRING = { stiffness: 6, damping: 0.9 };
+const PULL_IMPULSE = -2.8;
+const SWING_IMPULSE = 0.35;
+/** Brief glow of the ring on every tug (visual cue of the pull, also during the intro). */
+const RING_FLASH_INTENSITY = 1.6;
+const RING_FLASH_LAMBDA = 5;
+const RING_HOVER_INTENSITY = 0.7;
 
 function createBulbGeometry() {
   const fixture = mergeVoxelBoxes(
@@ -46,10 +52,10 @@ function createBulbGeometry() {
   // Square voxel pull-ring hanging at the end of the cord
   const ring = mergeVoxelBoxes(
     [
-      { size: [0.16, 0.035, 0.04], position: [0, -0.86, 0] },
-      { size: [0.16, 0.035, 0.04], position: [0, -1.0, 0] },
-      { size: [0.035, 0.175, 0.04], position: [-0.0625, -0.93, 0] },
-      { size: [0.035, 0.175, 0.04], position: [0.0625, -0.93, 0] },
+      { size: [0.16, 0.035, 0.04], position: [0, RING_Y + 0.07, 0] },
+      { size: [0.16, 0.035, 0.04], position: [0, RING_Y - 0.07, 0] },
+      { size: [0.035, 0.175, 0.04], position: [-0.0625, RING_Y, 0] },
+      { size: [0.035, 0.175, 0.04], position: [0.0625, RING_Y, 0] },
     ],
     1,
   );
@@ -70,7 +76,7 @@ function createBulbGeometry() {
  * a lightweight additive "volumetric" cone and a clickable pull cord that toggles the light.
  * The HUD light button remains the keyboard-accessible equivalent of the cord.
  */
-export function AtticBulb({ textures, lightLevel }: AtticBulbProps) {
+export function AtticBulb({ textures, lightLevel, labelLayer }: AtticBulbProps) {
   const { t } = useI18n();
   const geometry = useDisposable(createBulbGeometry);
   const invalidate = useThree((state) => state.invalidate);
@@ -83,14 +89,31 @@ export function AtticBulb({ textures, lightLevel }: AtticBulbProps) {
   const glassMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
   const coneRef = useRef<THREE.Mesh>(null);
   const coneMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
+  const ringMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
   const pull = useRef<SpringState>({ value: 0, velocity: 0 });
   const swing = useRef<SpringState>({ value: 0, velocity: 0 });
+  const ringFlash = useRef(0);
+  const hoveredRef = useRef(false);
 
   useEffect(() => {
     return () => {
       document.body.style.cursor = 'auto';
     };
   }, []);
+
+  // Every cord tug (scripted intro or click) → spring jerk, swing, ring flash and the switch click
+  useEffect(
+    () =>
+      usePortfolioStore.subscribe((state, previous) => {
+        if (state.bulbPullCount === previous.bulbPullCount) return;
+        playSfx('lightSwitch');
+        pull.current.velocity = PULL_IMPULSE;
+        swing.current.velocity += SWING_IMPULSE;
+        ringFlash.current = 1;
+        invalidate();
+      }),
+    [invalidate],
+  );
 
   useFrame((state, delta) => {
     const level = lightLevel.current;
@@ -108,18 +131,24 @@ export function AtticBulb({ textures, lightLevel }: AtticBulbProps) {
     if (coneMaterialRef.current) coneMaterialRef.current.opacity = CONE_OPACITY * level;
     if (coneRef.current) coneRef.current.visible = level > 0.01;
 
-    if (pulling || swinging) invalidate();
+    ringFlash.current = THREE.MathUtils.damp(ringFlash.current, 0, RING_FLASH_LAMBDA, Math.min(delta, 0.1));
+    const flashing = ringFlash.current > 0.01;
+    if (!flashing) ringFlash.current = 0;
+    if (ringMaterialRef.current) {
+      ringMaterialRef.current.emissiveIntensity = Math.max(
+        hoveredRef.current ? RING_HOVER_INTENSITY : 0,
+        RING_FLASH_INTENSITY * ringFlash.current,
+      );
+    }
+
+    if (pulling || swinging || flashing) invalidate();
   });
 
   const handlePull = (event: ThreeEvent<MouseEvent>) => {
     event.stopPropagation();
     const store = usePortfolioStore.getState();
     if (store.introPhase !== 'ready') return;
-    store.toggleLight();
-    playSfx('lightSwitch');
-    pull.current.velocity = -2.8;
-    swing.current.velocity += 0.35;
-    invalidate();
+    store.pullBulbCord();
   };
 
   return (
@@ -185,10 +214,12 @@ export function AtticBulb({ textures, lightLevel }: AtticBulbProps) {
         onPointerOver={(event) => {
           event.stopPropagation();
           setHovered(true);
+          hoveredRef.current = true;
           document.body.style.cursor = 'pointer';
         }}
         onPointerOut={() => {
           setHovered(false);
+          hoveredRef.current = false;
           document.body.style.cursor = 'auto';
         }}
       >
@@ -198,11 +229,12 @@ export function AtticBulb({ textures, lightLevel }: AtticBulbProps) {
         </mesh>
         <mesh geometry={geometry.ring}>
           <meshStandardMaterial
+            ref={ringMaterialRef}
             color="#c9a227"
             roughness={0.45}
             metalness={0.2}
             emissive="#fbbf24"
-            emissiveIntensity={hovered ? 0.7 : 0}
+            emissiveIntensity={0}
           />
         </mesh>
         {/* Invisible, generous hit area so the thin cord is easy to grab with mouse or touch */}
@@ -211,7 +243,13 @@ export function AtticBulb({ textures, lightLevel }: AtticBulbProps) {
         </mesh>
 
         {hovered && (
-          <Html position={[0, -1.22, 0]} center zIndexRange={[20, 0]} pointerEvents="none">
+          <Html
+            portal={labelLayer as RefObject<HTMLElement>}
+            position={[0, -1.22, 0]}
+            center
+            zIndexRange={[20, 0]}
+            pointerEvents="none"
+          >
             <span className="whitespace-nowrap rounded border border-amber-300 bg-stone-950/90 px-2 py-0.5 font-pixel text-[10px] text-amber-200 shadow-lg">
               {t.scene.pullCord}
             </span>

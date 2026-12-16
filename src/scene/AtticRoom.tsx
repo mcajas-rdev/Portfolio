@@ -1,3 +1,4 @@
+import type { RefObject } from 'react';
 import { Sparkles } from '@react-three/drei';
 import { AtticBox } from '@/scene/AtticBox';
 import { AtticBulb } from '@/scene/AtticBulb';
@@ -20,7 +21,12 @@ import { usePortfolioStore } from '@/store/usePortfolioStore';
  * Owns every procedural GPU resource of the room (textures, merged shell geometry and the shared
  * crate kit) and disposes them on unmount; children only borrow them through props.
  */
-export function AtticRoom() {
+interface AtticRoomProps {
+  /** DOM layer hosting the in-world labels (passed to drei <Html portal>). */
+  labelLayer: RefObject<HTMLDivElement | null>;
+}
+
+export function AtticRoom({ labelLayer }: AtticRoomProps) {
   const textures = useAtticTextures();
   const shell = useDisposable(createAtticShell);
   const crateKit = useDisposable(() => createCrateKit(textures));
@@ -30,7 +36,7 @@ export function AtticRoom() {
   return (
     <group>
       <AtticLighting lightLevel={lightLevel} />
-      <AtticBulb textures={textures} lightLevel={lightLevel} />
+      <AtticBulb textures={textures} lightLevel={lightLevel} labelLayer={labelLayer} />
 
       {/* Static shell: 3 merged draw calls (timber also bakes the dressing and the stairwell) */}
       <mesh geometry={shell.floor} receiveShadow>
@@ -69,6 +75,7 @@ export function AtticRoom() {
           accentColor={box.color}
           kit={crateKit}
           textures={textures}
+          labelLayer={labelLayer}
         />
       ))}
     </group>
