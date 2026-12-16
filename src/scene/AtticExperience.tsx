@@ -4,8 +4,10 @@ import * as THREE from 'three';
 import { playSfx } from '@/audio/sfx';
 import { useI18n } from '@/i18n/useI18n';
 import { AtticRoom } from '@/scene/AtticRoom';
+import { BASE_FOV, CAMERA_HOME_POSITION } from '@/scene/cameraFraming';
 import { CameraRig } from '@/scene/CameraRig';
 import { PaperPlayer } from '@/scene/PaperPlayer';
+import { ATTIC_SPAWN_POINT } from '@/scene/physics/aabb';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
 /**
@@ -13,7 +15,7 @@ import { usePortfolioStore } from '@/store/usePortfolioStore';
  * Classic Mode never downloads this chunk.
  */
 export default function AtticExperience() {
-  const playerPosRef = useRef(new THREE.Vector3(0, 0, 0.5));
+  const playerPosRef = useRef(new THREE.Vector3(...ATTIC_SPAWN_POINT.position));
   const { t } = useI18n();
   const introPhase = usePortfolioStore((s) => s.introPhase);
   const activeBox = usePortfolioStore((s) => s.activeBox);
@@ -31,7 +33,7 @@ export default function AtticExperience() {
         shadows
         dpr={[1, 2]}
         frameloop={activeBox ? 'demand' : 'always'}
-        camera={{ position: [0, 6.8, 8.8], fov: 42, near: 0.1, far: 50 }}
+        camera={{ position: CAMERA_HOME_POSITION, fov: BASE_FOV, near: 0.1, far: 60 }}
       >
         <color attach="background" args={['#140e0a']} />
         <fog attach="fog" args={['#140e0a', 13, 24]} />

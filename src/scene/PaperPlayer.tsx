@@ -6,7 +6,7 @@ import { playSfx } from '@/audio/sfx';
 import { createDustPool, emitDust } from '@/scene/effects/dustPool';
 import { PlayerDust } from '@/scene/effects/PlayerDust';
 import {
-  ATTIC_BOX_LAYOUT,
+  ATTIC_OBSTACLES,
   findNearestInteractableBox,
   getBoxApproachPoint,
   getBoxLayout,
@@ -231,7 +231,7 @@ export function PaperPlayer({ playerPosRef }: PaperPlayerProps) {
         pos.x + nx * WALK_SPEED * dt,
         pos.z + nz * WALK_SPEED * dt,
         PLAYER_RADIUS,
-        ATTIC_BOX_LAYOUT,
+        ATTIC_OBSTACLES,
       );
       pos.x = resolved.x;
       pos.z = resolved.z;

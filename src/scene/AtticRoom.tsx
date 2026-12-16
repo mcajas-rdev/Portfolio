@@ -3,6 +3,7 @@ import { AtticBox } from '@/scene/AtticBox';
 import { AtticBulb } from '@/scene/AtticBulb';
 import { AtticDecor } from '@/scene/AtticDecor';
 import { AtticLighting } from '@/scene/AtticLighting';
+import { AtticTrapdoor } from '@/scene/AtticTrapdoor';
 import { AtticWindow } from '@/scene/AtticWindow';
 import { createAtticShell } from '@/scene/geometry/atticShell';
 import { createCrateKit } from '@/scene/geometry/crateKit';
@@ -31,7 +32,7 @@ export function AtticRoom() {
       <AtticLighting lightLevel={lightLevel} />
       <AtticBulb textures={textures} lightLevel={lightLevel} />
 
-      {/* Static shell: 3 merged draw calls */}
+      {/* Static shell: 3 merged draw calls (timber also bakes the dressing and the stairwell) */}
       <mesh geometry={shell.floor} receiveShadow>
         <meshStandardMaterial map={textures.floor} roughness={0.92} />
       </mesh>
@@ -39,9 +40,10 @@ export function AtticRoom() {
         <meshStandardMaterial map={textures.wall} roughness={0.95} />
       </mesh>
       <mesh geometry={shell.timber} castShadow receiveShadow>
-        <meshStandardMaterial map={textures.beam} roughness={0.9} />
+        <meshStandardMaterial map={textures.beam} vertexColors roughness={0.9} />
       </mesh>
 
+      <AtticTrapdoor textures={textures} />
       <AtticWindow textures={textures} lightLevel={lightLevel} />
       <AtticDecor textures={textures} />
 

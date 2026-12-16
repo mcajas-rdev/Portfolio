@@ -1,46 +1,72 @@
-import { useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
-import { ATTIC_BOX_LAYOUT } from '@/scene/physics/aabb';
+import {
+  CAMERA_HOME_OFFSET,
+  CAMERA_HOME_TARGET,
+  computeCameraFraming,
+  type CameraFraming,
+} from '@/scene/cameraFraming';
+import { getBoxLayout } from '@/scene/physics/aabb';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
 interface CameraRigProps {
   playerPosRef: React.MutableRefObject<THREE.Vector3>;
 }
 
-const DEFAULT_OFFSET = new THREE.Vector3(0, 6.8, 8.8);
+/** Fog range of the scene at the base framing; scaled with the dolly so far crates stay crisp. */
+const FOG_NEAR = 13;
+const FOG_FAR = 24;
 
 /**
  * Captain Toad / Super Mario 3D World 3/4 diorama camera:
- * gently tracks the player and smoothly zooms toward the active box when opened.
+ * frames the whole box row for the current aspect ratio, gently tracks the player and smoothly
+ * zooms toward the box being opened.
  */
 export function CameraRig({ playerPosRef }: CameraRigProps) {
-  const { camera } = useThree();
-  const desiredPos = useRef(new THREE.Vector3(0, 6.8, 8.8));
-  const desiredLookAt = useRef(new THREE.Vector3(0, 0.5, 0));
-  const currentLookAt = useRef(new THREE.Vector3(0, 0.5, 0));
+  const camera = useThree((state) => state.camera);
+  const scene = useThree((state) => state.scene);
+  const aspect = useThree((state) => state.size.width / state.size.height);
+
+  const framing = useRef<CameraFraming>(computeCameraFraming(aspect));
+  const desiredPos = useRef(new THREE.Vector3());
+  const desiredLookAt = useRef(new THREE.Vector3(...CAMERA_HOME_TARGET));
+  const currentLookAt = useRef(new THREE.Vector3(...CAMERA_HOME_TARGET));
+
+  // Discrete resize event: recompute the framing once, never inside the frame loop
+  useEffect(() => {
+    const next = computeCameraFraming(aspect);
+    framing.current = next;
+    if (camera instanceof THREE.PerspectiveCamera) {
+      camera.fov = next.fov;
+      camera.updateProjectionMatrix();
+    }
+    if (scene.fog instanceof THREE.Fog) {
+      scene.fog.near = FOG_NEAR * next.dolly;
+      scene.fog.far = FOG_FAR * next.dolly;
+    }
+  }, [aspect, camera, scene]);
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
     const { activeBox, openingBox } = usePortfolioStore.getState();
     // Start the cinematic zoom as soon as the opening choreography begins
     const focusBox = activeBox ?? openingBox;
+    const box = focusBox ? getBoxLayout(focusBox) : null;
 
-    if (focusBox) {
-      const box = ATTIC_BOX_LAYOUT.find((b) => b.id === focusBox);
-      if (box) {
-        desiredPos.current.set(box.x, 2.9, box.z + 3.4);
-        desiredLookAt.current.set(box.x, 0.9, box.z);
-      }
+    if (box) {
+      desiredPos.current.set(box.x, 2.9, box.z + 3.4);
+      desiredLookAt.current.set(box.x, 0.9, box.z);
     } else {
-      const px = playerPosRef.current.x * 0.35;
-      const pz = playerPosRef.current.z * 0.25;
+      const { dolly, follow } = framing.current;
+      const px = playerPosRef.current.x * follow;
+      const pz = (playerPosRef.current.z - CAMERA_HOME_TARGET[2]) * 0.2;
+      desiredLookAt.current.set(CAMERA_HOME_TARGET[0] + px, CAMERA_HOME_TARGET[1], CAMERA_HOME_TARGET[2] + pz);
       desiredPos.current.set(
-        px + DEFAULT_OFFSET.x,
-        DEFAULT_OFFSET.y,
-        pz + DEFAULT_OFFSET.z,
+        desiredLookAt.current.x + CAMERA_HOME_OFFSET[0] * dolly,
+        desiredLookAt.current.y + CAMERA_HOME_OFFSET[1] * dolly,
+        desiredLookAt.current.z + CAMERA_HOME_OFFSET[2] * dolly,
       );
-      desiredLookAt.current.set(px * 0.6, 0.6, pz * 0.6);
     }
 
     camera.position.lerp(desiredPos.current, dt * 4.5);

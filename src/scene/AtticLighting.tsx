@@ -1,6 +1,7 @@
 import { useRef, type RefObject } from 'react';
 import { useFrame, useThree } from '@react-three/fiber';
 import * as THREE from 'three';
+import { ATTIC_WINDOW } from '@/scene/geometry/atticShell';
 
 interface AtticLightingProps {
   lightLevel: RefObject<number>;
@@ -50,7 +51,7 @@ export function AtticLighting({ lightLevel }: AtticLightingProps) {
       <ambientLight ref={ambientRef} color="#fde68a" intensity={0} />
       <hemisphereLight ref={hemiRef} intensity={0.6} />
       {/* Cool light entering through the back window (no shadow: keeps a single shadow caster) */}
-      <directionalLight ref={windowLightRef} position={[2.2, 3.5, -7]} intensity={1.1} />
+      <directionalLight ref={windowLightRef} position={[ATTIC_WINDOW.center[0], 3.5, -7]} intensity={1.1} />
     </>
   );
 }
