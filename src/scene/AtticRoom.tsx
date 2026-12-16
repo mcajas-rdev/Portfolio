@@ -1,59 +1,51 @@
-import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
 import { Sparkles } from '@react-three/drei';
-import * as THREE from 'three';
 import { AtticBox } from '@/scene/AtticBox';
+import { AtticBulb } from '@/scene/AtticBulb';
+import { AtticDecor } from '@/scene/AtticDecor';
+import { AtticLighting } from '@/scene/AtticLighting';
+import { AtticWindow } from '@/scene/AtticWindow';
+import { createAtticShell } from '@/scene/geometry/atticShell';
+import { createCrateKit } from '@/scene/geometry/crateKit';
 import { ATTIC_BOX_LAYOUT } from '@/scene/physics/aabb';
+import { useAtticTextures } from '@/scene/textures/useAtticTextures';
+import { useLightLevel } from '@/scene/useLightLevel';
+import { useDisposable } from '@/scene/utils/useDisposable';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
 /**
- * 3D Voxel Attic diorama: wooden floor, walls, swinging hanging lightbulb & the 4 main boxes.
+ * Voxel attic diorama (Captain Toad style cutaway): thick floor slab on a plinth, planked walls,
+ * timber framing, window, hanging bulb, decor and the 4 interactive life boxes.
+ *
+ * Owns every procedural GPU resource of the room (textures, merged shell geometry and the shared
+ * crate kit) and disposes them on unmount; children only borrow them through props.
  */
 export function AtticRoom() {
-  const bulbRigRef = useRef<THREE.Group>(null);
+  const textures = useAtticTextures();
+  const shell = useDisposable(createAtticShell);
+  const crateKit = useDisposable(() => createCrateKit(textures));
+  const lightLevel = useLightLevel();
   const lightOn = usePortfolioStore((s) => s.lightOn);
-
-  useFrame((state) => {
-    if (bulbRigRef.current) {
-      // Gentle physical pendulum sway for the hanging attic lightbulb
-      bulbRigRef.current.rotation.z = Math.sin(state.clock.elapsedTime * 1.3) * 0.04;
-    }
-  });
 
   return (
     <group>
-      {/* Warm attic lighting */}
-      <ambientLight intensity={lightOn ? 0.45 : 0.05} color="#fde68a" />
+      <AtticLighting lightLevel={lightLevel} />
+      <AtticBulb textures={textures} lightLevel={lightLevel} />
 
-      {/* Hanging lightbulb rig */}
-      <group ref={bulbRigRef} position={[0, 5.2, 0]}>
-        <mesh position={[0, -0.75, 0]}>
-          <cylinderGeometry args={[0.025, 0.025, 1.5, 6]} />
-          <meshStandardMaterial color="#292524" roughness={0.9} />
-        </mesh>
-        <mesh position={[0, -1.55, 0]}>
-          <boxGeometry args={[0.24, 0.28, 0.24]} />
-          <meshStandardMaterial
-            color={lightOn ? '#fef08a' : '#44403c'}
-            emissive={lightOn ? '#fbbf24' : '#000000'}
-            emissiveIntensity={lightOn ? 2.2 : 0}
-          />
-        </mesh>
-        {lightOn && (
-          <pointLight
-            position={[0, -1.7, 0]}
-            intensity={28}
-            distance={18}
-            decay={1.6}
-            color="#ffedd5"
-            castShadow
-            shadow-mapSize={[1024, 1024]}
-            shadow-bias={-0.0005}
-          />
-        )}
-      </group>
+      {/* Static shell: 3 merged draw calls */}
+      <mesh geometry={shell.floor} receiveShadow>
+        <meshStandardMaterial map={textures.floor} roughness={0.92} />
+      </mesh>
+      <mesh geometry={shell.walls} receiveShadow>
+        <meshStandardMaterial map={textures.wall} roughness={0.95} />
+      </mesh>
+      <mesh geometry={shell.timber} castShadow receiveShadow>
+        <meshStandardMaterial map={textures.beam} roughness={0.9} />
+      </mesh>
 
-      {/* Cozy dust motes floating in the attic beam */}
+      <AtticWindow textures={textures} lightLevel={lightLevel} />
+      <AtticDecor textures={textures} />
+
+      {/* Cozy dust motes floating in the bulb light */}
       {lightOn && (
         <Sparkles
           count={36}
@@ -66,26 +58,6 @@ export function AtticRoom() {
         />
       )}
 
-      {/* Wooden attic floor */}
-      <mesh rotation={[-Math.PI / 2, 0, 0]} receiveShadow>
-        <planeGeometry args={[12, 9]} />
-        <meshStandardMaterial color="#5c3a21" roughness={0.92} />
-      </mesh>
-
-      {/* Back & side attic walls (diorama cutaway) */}
-      <mesh position={[0, 2.5, -4.5]} receiveShadow>
-        <boxGeometry args={[12, 5, 0.25]} />
-        <meshStandardMaterial color="#3b2618" roughness={0.95} />
-      </mesh>
-      <mesh position={[-6, 2.5, 0]} receiveShadow>
-        <boxGeometry args={[0.25, 5, 9]} />
-        <meshStandardMaterial color="#452c1c" roughness={0.95} />
-      </mesh>
-      <mesh position={[6, 2.5, 0]} receiveShadow>
-        <boxGeometry args={[0.25, 5, 9]} />
-        <meshStandardMaterial color="#452c1c" roughness={0.95} />
-      </mesh>
-
       {/* The 4 interactive life boxes */}
       {ATTIC_BOX_LAYOUT.map((box) => (
         <AtticBox
@@ -93,6 +65,8 @@ export function AtticRoom() {
           id={box.id}
           position={[box.x, 0, box.z]}
           accentColor={box.color}
+          kit={crateKit}
+          textures={textures}
         />
       ))}
     </group>
