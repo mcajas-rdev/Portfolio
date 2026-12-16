@@ -4,6 +4,9 @@ export type LocalizedText = Record<Locale, string>;
 
 export type PortfolioMode = 'game' | 'classic';
 
+/** `unsupported`: no WebGL on this device · `crashed`: the 3D scene failed at runtime. */
+export type ClassicFallbackReason = 'unsupported' | 'crashed';
+
 export type BoxId = 'education' | 'experience' | 'projects' | 'hobbies';
 
 /**

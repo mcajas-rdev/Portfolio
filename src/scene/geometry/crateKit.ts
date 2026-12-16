@@ -65,6 +65,41 @@ function createBeamGeometry(): THREE.BufferGeometry {
   return beam;
 }
 
+const SHEET_SIZE: Vec3Tuple = [0.5, 0.68, 0.012];
+const PAPER_TINTS = ['#f3ead6', '#fbf6ea', '#ece0c6'] as const;
+const INK = '#8a8174';
+
+/**
+ * Three upright sheets fanned like a hand of cards (origin at their common base centre), the front
+ * one "printed" with a heading bar and text lines so it reads as a CV page from the diorama camera.
+ */
+function createPapersGeometry(): THREE.BufferGeometry {
+  const [width, height, thickness] = SHEET_SIZE;
+  const sheets: VoxelBox[] = [-1, 0, 1].map((slot, i) => ({
+    size: SHEET_SIZE,
+    position: [slot * 0.14, height / 2 + (slot === 0 ? 0.06 : 0), -slot * 0.03 + i * 0.035],
+    rotation: [0, slot * 0.12, -slot * 0.16],
+    tint: PAPER_TINTS[i],
+  }));
+  const front = sheets[2];
+  const [fx, fy, fz] = front.position;
+  const frontRotation = front.rotation ?? [0, 0, 0];
+  const lines: VoxelBox[] = [0.2, 0.12, 0.05, -0.02, -0.09].map((dy, i) => {
+    const lineWidth = i === 0 ? width * 0.45 : width * (i % 2 ? 0.7 : 0.6);
+    // Rotate the line's offset with the sheet so it stays glued to the front face
+    const offset = new THREE.Vector3(-width * 0.33 + lineWidth / 2, dy, thickness / 2 + 0.003).applyEuler(
+      new THREE.Euler(...frontRotation),
+    );
+    return {
+      size: [lineWidth, i === 0 ? 0.035 : 0.02, 0.004],
+      position: [fx + offset.x, fy + offset.y, fz + offset.z],
+      rotation: frontRotation,
+      tint: i === 0 ? '#b45309' : INK,
+    };
+  });
+  return mergeVoxelBoxes([...sheets, ...lines], 1);
+}
+
 export interface CrateKit {
   body: THREE.BufferGeometry;
   frame: THREE.BufferGeometry;
@@ -76,12 +111,16 @@ export interface CrateKit {
   beam: THREE.BufferGeometry;
   /** Hobbies only: pixel star that floats out of the open crate (reuses `textures.star`). */
   floatingStar: THREE.BufferGeometry;
+  /** Education / Experience: three fanned voxel sheets peeking out of the open crate (one merged mesh). */
+  papers: THREE.BufferGeometry;
   frameMaterial: THREE.MeshStandardMaterial;
   lidMaterial: THREE.MeshStandardMaterial;
   /** Only the Projects crate owns a beam, so it may drive this material's opacity directly. */
   beamMaterial: THREE.MeshBasicMaterial;
   /** Unlit so the star reads as a glowing pickup in moonlight too; only the Hobbies crate drives it. */
   starMaterial: THREE.MeshBasicMaterial;
+  /** Untextured paper: vertex tints only (sheets in cream tones, printed lines in ink grey). */
+  papersMaterial: THREE.MeshStandardMaterial;
   dispose: () => void;
 }
 
@@ -144,7 +183,10 @@ export function createCrateKit(textures: AtticTextures): CrateKit {
     toneMapped: false,
   });
 
-  const geometries = [body, frame, lid, emblemPlate, glow, led, sticker, beam, floatingStar];
+  const papers = createPapersGeometry();
+  const papersMaterial = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.95 });
+
+  const geometries = [body, frame, lid, emblemPlate, glow, led, sticker, beam, floatingStar, papers];
   return {
     body,
     frame,
@@ -155,16 +197,19 @@ export function createCrateKit(textures: AtticTextures): CrateKit {
     sticker,
     beam,
     floatingStar,
+    papers,
     frameMaterial,
     lidMaterial,
     beamMaterial,
     starMaterial,
+    papersMaterial,
     dispose: () => {
       for (const geometry of geometries) geometry.dispose();
       frameMaterial.dispose();
       lidMaterial.dispose();
       beamMaterial.dispose();
       starMaterial.dispose();
+      papersMaterial.dispose();
     },
   };
 }

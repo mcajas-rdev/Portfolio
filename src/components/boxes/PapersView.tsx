@@ -1,83 +1,63 @@
-import { education, experience } from '@/data';
+import { FileDown } from 'lucide-react';
+import { EducationEntry, ExperienceEntry } from '@/components/boxes/papers/PaperEntries';
+import { education, experience, profile } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 
 interface PapersViewProps {
   kind: 'education' | 'experience';
 }
 
+/** Folder tab numbering matches the crates in the attic. */
+const FOLDER_NUMBER: Record<PapersViewProps['kind'], string> = { education: '01', experience: '02' };
+
 /**
- * Boxes 1 & 2: Clean, sober, recruiter-friendly layout styled like retro paper sheets pulled from the wooden crate.
+ * Boxes 1 & 2: a dossier sheet pulled out of the crate — a manila folder tab, two sheets peeking
+ * underneath, and a sober, recruiter-first layout (dates in a mono column, content in Inter) with
+ * a one-click CV download in the footer.
  */
 export function PapersView({ kind }: PapersViewProps) {
-  const { locale, t, pick } = useI18n();
+  const { locale, t } = useI18n();
+  const title = t.classic.sections[kind];
+  const records = kind === 'education' ? education.length : experience.length;
 
   return (
-    <div className="space-y-6">
-      <div className="border-b-2 border-dashed border-amber-900/30 pb-3">
-        <p className="font-pixel text-xs uppercase tracking-wider text-amber-800">
-          {t.hud.boxes[kind]}
-        </p>
-        <p className="mt-1 text-sm text-stone-600">
-          {kind === 'education' ? t.boxes.educationSubtitle : t.boxes.experienceSubtitle}
-        </p>
-      </div>
+    <div className="paper-stack relative pt-7 pb-3">
+      <p className="paper-tab absolute top-0 left-4 rounded-t-md px-3 pt-1.5 pb-2 font-pixel text-[10px] text-amber-950 sm:left-6">
+        {FOLDER_NUMBER[kind]} · {title}
+      </p>
 
-      {kind === 'education' ? (
-        <div className="space-y-4">
-          {education.map((item) => (
-            <article
-              key={item.id}
-              className="rounded-lg border border-amber-900/20 bg-amber-50/70 p-4 text-stone-900"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-base font-semibold">{pick(item.degree)}</h3>
-                <span className="font-mono text-xs text-amber-900/80">{pick(item.period)}</span>
-              </div>
-              <p className="text-sm font-medium text-stone-700">
-                {item.institution} · {item.location}
-              </p>
-              <ul className="mt-3 list-disc space-y-1 pl-5 text-sm text-stone-700">
-                {item.highlights[locale].map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-            </article>
-          ))}
-        </div>
-      ) : (
-        <div className="space-y-4">
-          {experience.map((item) => (
-            <article
-              key={item.id}
-              className="rounded-lg border border-amber-900/20 bg-amber-50/70 p-4 text-stone-900"
-            >
-              <div className="flex flex-wrap items-baseline justify-between gap-2">
-                <h3 className="text-base font-semibold">{pick(item.role)}</h3>
-                <span className="font-mono text-xs text-amber-900/80">{pick(item.period)}</span>
-              </div>
-              <p className="text-sm font-medium text-stone-700">
-                {item.company} · {pick(item.location)}
-              </p>
-              <p className="mt-2 text-sm text-stone-700">{pick(item.summary)}</p>
-              <ul className="mt-2 list-disc space-y-1 pl-5 text-sm text-stone-700">
-                {item.achievements[locale].map((bullet) => (
-                  <li key={bullet}>{bullet}</li>
-                ))}
-              </ul>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {item.stack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="rounded bg-stone-900 px-2 py-0.5 font-mono text-[11px] text-amber-200"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </article>
-          ))}
-        </div>
-      )}
+      <article className="paper-sheet relative rounded-md px-5 pt-6 pb-5 text-stone-900 sm:px-8 sm:pt-7 sm:pb-6">
+        <header className="flex items-start justify-between gap-4 border-b border-dashed border-stone-400/70 pb-4 pr-16 sm:pr-20">
+          <div>
+            <h2 className="text-xl font-semibold tracking-tight text-stone-950">{title}</h2>
+            <p className="mt-0.5 text-sm text-stone-600">
+              {kind === 'education' ? t.boxes.educationSubtitle : t.boxes.experienceSubtitle}
+            </p>
+          </div>
+        </header>
+
+        <span aria-hidden="true" className="paper-stamp absolute top-14 right-5 font-pixel text-[9px] sm:right-8">
+          {t.papers.stamp} {FOLDER_NUMBER[kind]}-{String(records).padStart(2, '0')}
+        </span>
+
+        <ol className="mt-5 divide-y divide-dashed divide-stone-300">
+          {kind === 'education'
+            ? education.map((item) => <EducationEntry key={item.id} item={item} />)
+            : experience.map((item) => <ExperienceEntry key={item.id} item={item} />)}
+        </ol>
+
+        <footer className="mt-6 flex flex-wrap items-center justify-between gap-3 border-t border-dashed border-stone-400/70 pt-4">
+          <p className="text-xs text-stone-600">{t.papers.cvHint}</p>
+          <a
+            href={profile.links.cv[locale]}
+            download
+            className="paper-cta inline-flex items-center gap-1.5 rounded px-3 py-1.5 text-sm font-medium"
+          >
+            <FileDown className="h-4 w-4" aria-hidden="true" />
+            {t.papers.downloadCv}
+          </a>
+        </footer>
+      </article>
     </div>
   );
 }

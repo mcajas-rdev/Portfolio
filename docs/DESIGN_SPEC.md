@@ -15,10 +15,17 @@ Documento vivo que recoge todas las decisiones funcionales, estéticas y de expe
 
 ## 2. Flujo de Usuario y Controles
 
-### Intro del desván (2–3 s, siempre saltable)
-1. El usuario entra en el desván en penumbra.
-2. Puede tirar de la cuerda de la bombilla para encender la luz cálida del desván e iluminar las 4 cajas (la bombilla queda con un suave balanceo físico y actúa luego como interruptor de luz desde el HUD).
-3. Desde el segundo 0 tiene un enlace visible para ir directo al **Modo Clásico**.
+### Distribución del desván
+- Las **4 cajas** están alineadas al **fondo** del desván (Estudios, Experiencia, Proyectos, Personal, de izquierda a derecha), con su etiqueta flotante numerada.
+- La **trampilla con escalera** está en el **frente**: es por donde entra el visitante. La bombilla con cuerda cuelga en el centro y la ventana con luz exterior queda arriba a la derecha.
+
+### Intro del desván (~3,5 s, siempre saltable)
+1. **Pantalla de entrada** sobre el desván en penumbra: logo, botón **«Entrar al desván»**, interruptor de **sonido retro (OFF por defecto)** y enlace directo al **Modo Clásico**.
+2. **Primera persona (1,4 s):** se empuja la trampilla y se suben 3 peldaños con crujidos (`trapdoor`, `stairCreak`).
+3. **Tirón de la cuerda (0,85 s):** primer plano de la cuerda; al tirar se enciende la bombilla.
+4. **Transición a tercera persona (1,25 s):** la cámara se desliza hasta la vista diorama mostrando primero las cajas iluminadas; el personaje aparece al alejarse la cámara.
+5. **Saltar intro:** botón «Saltar intro (ESC)», `Esc` o `Espacio`, o saltar a una caja desde el HUD. Con `prefers-reduced-motion` la intro se omite.
+6. El botón de luz del HUD queda **bloqueado (visual y funcionalmente)** hasta que termina la intro; después la bombilla funciona como interruptor.
 
 ### Cámara y Controles Híbridos (PC + Móvil)
 - **Cámara diorama 3/4 elevada** (estilo *Captain Toad / Super Mario 3D World*): nunca bloquea el ratón ni usa cámara en primera persona mareante.
@@ -27,14 +34,18 @@ Documento vivo que recoge todas las decisiones funcionales, estéticas y de expe
 
 ---
 
-## 3. Las 4 Cajas Principales
+## 3. Las 4 Cajas Principales (vistas implementadas)
 
-| Caja | Contenido | Tono y Experiencia |
-| :--- | :--- | :--- |
-| **1. Estudios** | Formación académica, hitos, certificaciones | **Sobria y legible.** El personaje abre la caja y saca unos papeles → transición limpia a vista tipo hoja de papel retro con tipografía muy legible (`Inter`). |
-| **2. Vida Laboral** | Experiencia profesional, logros y stack | **Sobria y legible.** Misma mecánica de papeles que la Caja 1 para que los recruiters escaneen el perfil sin fricción. |
-| **3. Proyectos** | Proyectos de software, stack, repositorios y demos | **Creativa (Retro-Futurista).** Sale un **ordenador CRT de los 80/90** que, al encenderse, proyecta hologramas fosforescentes con el logo/icono de cada proyecto. En 1–2 clics se accede a descripción, stack, GitHub y demo en vivo. |
-| **4. Hobbies y Personal** | Amigos y familia, Gimnasio, Pádel, Informática/Videojuegos | **Personal (Inventario RPG).** Interfaz de inspección tipo RPG: a la izquierda se inspecciona el objeto voxel correspondiente y a la derecha aparece la historia personal de por qué está ahí. |
+Al abrir una caja, el personaje camina hasta ella, la tapa se abre con un muelle y **asoma un objeto 3D** (1 draw call, congelado en cuanto aparece el panel). Después se muestra la vista DOM correspondiente sobre el desván desenfocado.
+
+| Caja | En el desván 3D | Vista (panel) | Tono |
+| :--- | :--- | :--- | :--- |
+| **1. Estudios** | Asoman 3 hojas de papel voxel | **Dossier de papel retro:** pestaña de carpeta `01 · ESTUDIOS`, hojas apiladas, sello «Archivo 01-NN», fechas en `JetBrains Mono`, contenido en `Inter`, botón discreto **Descargar CV (PDF)** en el pie | Sobria y legible |
+| **2. Experiencia** | Asoman 3 hojas de papel voxel | Mismo dossier (`02 · EXPERIENCIA`) con logros en viñetas y chips de stack | Sobria y legible |
+| **3. Proyectos** | Haz holográfico verde | **Terminal CRT de los 80:** encendido del tubo, hologramas pixel-art por proyecto, descripción, stack, repositorio y demo en 1–2 clics | Creativa (retro-futurista) |
+| **4. Personal** | Estrella pixel-art flotante | **Inventario RPG:** cofre con 4 objetos pixel-art, escenario de inspección con el personaje sosteniendo el objeto, hoja de atributos (Tipo · Ritual · Efecto) | Personal |
+
+Tipografía: `Inter` para contenido, `JetBrains Mono` para fechas/stack/datos, `Silkscreen` solo para micro-etiquetas, pestañas y sellos. Todas las vistas respetan `prefers-reduced-motion` y no desbordan a 1440×900 ni a 390×844.
 
 ---
 
@@ -46,22 +57,30 @@ Documento vivo que recoge todas las decisiones funcionales, estéticas y de expe
   - Interruptor de luz del desván + botón de sonido chiptune (**silenciado por defecto**).
   - Botón visible para cambiar al **Modo Clásico** (*"¿Con prisa? Modo clásico"* / *"In a rush? Classic mode"*).
 - **Modo Clásico:**
-  - Web limpia, tradicional y ultrarrápida para recruiters con prisa o usuarios con `prefers-reduced-motion`.
-  - Comparte el 100% de los datos con el Modo 3D (`src/data/`).
+  - Web editorial, tradicional y ultrarrápida para recruiters con prisa o usuarios con `prefers-reduced-motion` (también con `/?mode=classic`).
+  - **Hero:** logo enmarcado como una caja del desván, rol, nombre, ubicación, tagline y contacto directo (**CV PDF** como acción principal, GitHub, LinkedIn, email) + enlace «Explorar el Desván 3D».
+  - **Índice** de anclas en orden de lectura de recruiter: Experiencia → Estudios → Proyectos → Personal.
+  - Experiencia/Estudios en línea temporal (fecha | contenido), proyectos en tarjetas con franja de color, hobbies con su pixel-art y atributos en una lista sobria. Pie «Hablemos».
+  - Comparte el 100% de los datos con el Modo 3D (`src/data/`) y **no descarga ni un byte de Three.js**.
+- **Fallback automático a Clásico:**
+  - Sin WebGL → arranca directamente en Clásico (ni siquiera se descarga el chunk 3D) y el botón de volver al desván queda inerte.
+  - Si el `<Canvas>` falla en tiempo de ejecución, un `WebGLErrorBoundary` cambia a Clásico.
+  - En ambos casos aparece un aviso bilingüe descartable explicando el motivo.
 
 ---
 
 ## 5. Hoja de Ruta por Fases
 
-### Fase 1 — Fundación y MVP Publicable *(En curso)*
+### Fase 1 — Fundación y MVP Publicable
 - [x] Instalación de stack técnico + skills curadas de agentes IA + documentación completa.
 - [x] Estructura de carpetas limpia, datos bilingües ES/EN, Modo Clásico instantáneo y HUD fijo.
 - [x] Escena 3D base del desván, colisiones AABB, cámara diorama, personaje *PaperPlayer* y las 4 vistas de caja funcionales.
-- [ ] Rellenar datos reales en `src/data/` y añadir PDFs de CV en `public/cv/`.
-- [ ] Crear spritesheet PNG transparente de cuerpo completo del personaje (idle, caminar, saltar, abrir caja).
+- [ ] Rellenar datos reales en `src/data/` y añadir PDFs de CV en `public/cv/` *(Feature #8)*.
+- [ ] Spritesheet PNG hecho a mano del personaje (contrato en [`ASSETS_PIPELINE.md`](ASSETS_PIPELINE.md)); hoy es procedural.
 
 ### Fase 2 — Arte Voxel y "Game Feel" Pulido
-- [ ] Enriquecer el desván 3D con detalles voxel (vigas, estanterías, telarañas pixeladas, ventana con luz exterior).
-- [ ] Modelar en **Blockbench / MagicaVoxel** (y comprimir con `gltfpack`) las 4 cajas temáticas, el monitor CRT 3D con holograma flotante y los 4 objetos voxel de la Caja 4 (marco de foto, mancuerna, pala de pádel, mando retro).
-- [ ] Animaciones detalladas de apertura de cada caja (papeles volando en 1 y 2, CRT encendiéndose en 3, vista 3D giratoria del objeto en 4).
-- [ ] Ajuste fino de rendimiento en móvil, fallback automático si WebGL no está disponible y despliegue en Cloudflare Pages / Vercel.
+- [x] Desván voxel procedural detallado (vigas, ventana, decoración, trampilla con escalera, bombilla con cuerda).
+- [x] Intro en primera persona → tercera persona con SFX retro y opción de saltarla.
+- [x] Vistas finales de las 4 cajas (dossier de papel, CRT holográfico, inventario RPG) y objetos 3D que asoman al abrir.
+- [x] Fallback automático a Modo Clásico sin WebGL o si la escena 3D falla.
+- [ ] Despliegue en Cloudflare Pages / Vercel y medición en dispositivos móviles reales.

@@ -8,17 +8,30 @@ Este documento detalla cómo está diseñada la aplicación internamente para co
 
 ```text
 App.tsx
- ├── RetroHud (siempre montado, ~ligero)
+ ├── RetroHud (siempre montado, ligero; botón de luz bloqueado hasta introPhase === 'ready')
  ├── mode === 'classic'  --> ClassicPortfolio (0 KB de Three.js descargados)
- └── mode === 'game'     --> React.lazy(() => import('@/scene/AtticExperience'))
-                              ├── three-core (chunk separado)
-                              ├── r3f-vendor (chunk separado)
-                              └── BoxOverlayHost (DOM/React sobre el Canvas)
+ │                            └── ClassicFallbackNotice (aviso si se llegó por fallback)
+ └── mode === 'game'     --> WebGLErrorBoundary  (error de Canvas/chunk → Clásico + aviso 'crashed')
+                              └── React.lazy(() => import('@/scene/AtticExperience'))
+                                   ├── three-core / r3f-vendor (chunks separados)
+                                   ├── IntroOverlay (pantalla de entrada + "Saltar intro")
+                                   └── capa DOM estable para las etiquetas <Html>
+                             BoxOverlayHost (DOM/React sobre el Canvas: Papers / CRT / RPG)
 ```
 
-- En `vite.config.ts`, `manualChunks` separa `three`, `@react-three/*`, `motion` y `react`.
-- Si un visitante entra con `/?mode=classic` o tiene activado `prefers-reduced-motion: reduce` en su sistema operativo, el navegador **ni siquiera descarga Three.js ni los modelos 3D**.
-- Cuando se abre una caja a pantalla completa (`activeBox !== null`), el `<Canvas>` cambia su `frameloop` a `'demand'`, reduciendo el uso de GPU/CPU prácticamente a cero mientras el usuario lee.
+- En `vite.config.ts`, `manualChunks` separa `three`, `@react-three/*`, `motion` y `react`. `dist/index.html` solo precarga (`modulepreload`) `react-vendor` y `motion-vendor`.
+- **Modo inicial** (`getInitialMode()` en el store): `/?mode=classic` → Clásico; `prefers-reduced-motion: reduce` → Clásico; **sin WebGL** (`isWebGLAvailable()`, sonda cacheada en [`src/utils/webgl.ts`](../src/utils/webgl.ts)) → Clásico con `classicFallback = 'unsupported'`; si no, juego. En los dos primeros casos ni siquiera se sondea WebGL, y en los tres el navegador **no descarga Three.js**.
+- `setMode('game')` pasa por `resolveMode()`: sin WebGL se queda en Clásico. R3F relanza al árbol de React los errores del `<Canvas>` (p. ej. al crear el contexto), así que el `WebGLErrorBoundary` los captura junto con fallos de carga del chunk lazy.
+- Cuando se abre una caja (`activeBox !== null`), el `<Canvas>` cambia su `frameloop` a `'demand'`: solo se renderiza mientras algún muelle o prop llama a `invalidate()`. En reposo con el panel abierto se miden **0 draw calls WebGL**.
+
+### Intro en primera persona ([`src/scene/intro/`](../src/scene/intro/))
+- `introTimeline.ts` define la coreografía (~3,5 s: `entering` 1,4 s → `pulling` 0,85 s → `transition` 1,25 s) como funciones puras del tiempo, derivadas de `TRAPDOOR_LAYOUT`, `ATTIC_SPAWN_POINT` y la posición de la bombilla (sin coordenadas mágicas).
+- `IntroDirector` avanza un reloj en un `ref` dentro de `useFrame` y solo toca el store en los cambios de fase (`advanceIntroPhase`), además de disparar los SFX y el tirón de la cuerda. `skipIntro` salta directamente a `ready`.
+- `CameraRig` y `PaperPlayer` leen ese reloj: el personaje permanece oculto mientras la cámara está en primera persona.
+
+### Etiquetas `<Html>` con portal estable
+- Todas las etiquetas flotantes de las cajas se montan con `portal` en una capa DOM fija creada por `AtticExperience` antes que el árbol 3D. Sin ella, drei recrea la raíz React de cada etiqueta cuando R3F conecta sus eventos y el desmontaje diferido de React 19 borraba la etiqueta nueva.
+- Están siempre montadas y se ocultan con CSS (`invisible`), lo que además las saca del orden de tabulación.
 
 ---
 
@@ -44,6 +57,7 @@ Implementado en [`src/scene/AtticRoom.tsx`](../src/scene/AtticRoom.tsx) y sus pi
 - **Cono volumétrico ligero:** `ConeGeometry` abierta con `AdditiveBlending`, gradiente pixelado y solo caras frontales (1 draw call, sin post-procesado).
 - **Game feel con muelles** ([`src/scene/utils/spring.ts`](../src/scene/utils/spring.ts)): tapa de las cajas (asomarse, saltitos y rebote al cerrarse) y tirón de la cuerda, sin asignaciones por frame. Mientras un muelle se mueve se llama a `invalidate()` para que también anime con `frameloop="demand"`.
 - **Decoración** (cajas, libros, telarañas, alfombra) siempre fuera de `ATTIC_BOUNDS`; los bloques repetidos usan `InstancedMesh`.
+- **Props que asoman al abrir una caja** ([`src/scene/AtticBox.tsx`](../src/scene/AtticBox.tsx)): hojas de papel voxel en Estudios/Experiencia (geometría fusionada `kit.papers` con `vertexColors`), haz holográfico en Proyectos y estrella pixel-art en Personal. Cada uno es **1 draw call**, invisible con la caja cerrada, sin raycast ni sombra. `stepEmerging()` interpola su nivel 0 → 1 mientras la tapa se abre y, en cuanto el panel está arriba, lo fija en su pose final y deja de animarlo para que `frameloop="demand"` pueda reposar.
 
 ---
 
@@ -73,8 +87,8 @@ Implementado en [`src/store/usePortfolioStore.ts`](../src/store/usePortfolioStor
 
 Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 
-- Usa la **Web Audio API** nativa para sintetizar ondas `square`, `triangle` y `sawtooth` en tiempo real (`lightSwitch`, `step`, `jump`, `boxOpen`, `crtPower`, `blip`).
-- **Silenciado por defecto** (`soundEnabled: false`) para respetar a recruiters en oficinas; solo se activa bajo interacción explícita del usuario en el HUD.
+- Usa la **Web Audio API** nativa para sintetizar ondas `square`, `triangle` y `sawtooth` en tiempo real (`lightSwitch`, `step`, `jump`, `boxOpen`, `crtPower`, `blip`, `trapdoor`, `stairCreak`).
+- **Silenciado por defecto** (`soundEnabled: false`) para respetar a recruiters en oficinas; solo se activa bajo interacción explícita del usuario (HUD o pantalla de entrada), que además desbloquea el `AudioContext`.
 
 ---
 
@@ -86,12 +100,13 @@ Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 
 ---
 
-## 7. Presupuesto de Rendimiento Objetivo
+## 7. Presupuesto de Rendimiento (medido en build de producción)
 
-| Métrica | Objetivo | Cómo se mantiene |
-| :--- | :--- | :--- |
-| **Modo Clásico (JS + CSS gzip)** | `< 80 KB` | Lazy-loading de `AtticExperience` + Tailwind CSS v4 purgado |
-| **Draw calls en el Desván 3D** | `< 80` (medido: ~51 incl. pase de sombra) | `InstancedMesh` para bloques repetidos, materiales compartidos, geometría voxel fusionada por material |
-| **Pixel Ratio (`dpr`)** | `[1, 2]` máx. | Evita renderizar a 3x/4x en móviles Retina |
-| **Shadow Map** | `1024×1024` | Una sola `SpotLight` con sombra en la bombilla del desván (1 pase) |
-| **Tamaño por modelo `.glb`** | `5–30 KB` | Compresión con `gltfpack -cc -d -mi` (meshopt) |
+| Métrica | Objetivo | Medido | Cómo se mantiene |
+| :--- | :--- | :--- | :--- |
+| **Carga inicial / Modo Clásico (JS + CSS gzip)** | lo mínimo posible | **~130 KB** (`react-vendor` 71 + `motion-vendor` 28 + `index` 20 + CSS 11) | Escena 3D detrás de `React.lazy`; `index.html` solo precarga `react-vendor` y `motion-vendor` |
+| **Escena 3D (lazy, gzip)** | solo bajo demanda | **~256 KB** (`three-core` 178 + `r3f-vendor` 60 + `AtticExperience` 20) | Chunks separados con `manualChunks`; nunca se piden en Clásico |
+| **Draw calls en el Desván 3D** | `< 80` | **51–53** con las cajas cerradas (incl. pase de sombra) · **54** máx. abriendo una caja · **0** en reposo con el panel abierto | `InstancedMesh`, materiales compartidos, geometría voxel fusionada por material, props de caja de 1 draw call y `frameloop="demand"` |
+| **Pixel Ratio (`dpr`)** | `[1, 2]` máx. | — | Evita renderizar a 3x/4x en móviles Retina |
+| **Shadow Map** | `1024×1024` | 1 pase | Una sola `SpotLight` con sombra en la bombilla del desván |
+| **Modelos `.glb`** | `5–30 KB` c/u | 0 modelos | Todo es geometría procedural; si se añaden, `gltfpack -cc -d -mi` (ver [`ASSETS_PIPELINE.md`](ASSETS_PIPELINE.md)) |
