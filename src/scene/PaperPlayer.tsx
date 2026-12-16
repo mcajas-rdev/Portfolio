@@ -1,13 +1,25 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { playSfx } from '@/audio/sfx';
+import { createDustPool, emitDust } from '@/scene/effects/dustPool';
+import { PlayerDust } from '@/scene/effects/PlayerDust';
 import {
   ATTIC_BOX_LAYOUT,
   findNearestInteractableBox,
+  getBoxApproachPoint,
+  getBoxLayout,
   resolveFloorMovement,
+  type ApproachPoint,
 } from '@/scene/physics/aabb';
+import {
+  createProceduralPlayerSheet,
+  setSpriteFrame,
+  type PlayerAnimation,
+} from '@/scene/textures/playerSprites';
+import { stepSpring, type SpringState } from '@/scene/utils/spring';
+import { useDisposable } from '@/scene/utils/useDisposable';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
 const WALK_SPEED = 4.2;
@@ -15,193 +27,303 @@ const GRAVITY = -22;
 const JUMP_VELOCITY = 7.4;
 const PLAYER_RADIUS = 0.48;
 
+/** World size of one 32×32 sprite frame. The art's feet sit one texel above the frame bottom. */
+const SPRITE_SIZE = 1.4;
+const SPRITE_CENTER_Y = SPRITE_SIZE / 2 - SPRITE_SIZE / 32;
+
+const FLIP_SPRING = { stiffness: 170, damping: 16 };
+const SQUASH_SPRING = { stiffness: 320, damping: 13 };
+const TAKEOFF_STRETCH = 4.5;
+const LANDING_SQUASH_MAX = 6;
+const WALK_TILT = -0.07;
+
+/** Opening choreography: gesture + lid + camera zoom before the overlay appears. */
+const OPEN_DURATION = 0.42;
+const OPEN_GESTURE_SWITCH = 0.16;
+const OPEN_HOP_VELOCITY = 3.2;
+const ARRIVAL_DISTANCE = 0.2;
+/** Safety net: if the walk is blocked, open anyway after this long. */
+const WALK_TIMEOUT = 3;
+
+const DUST_CAPACITY = 10;
+const DUST_INTERVAL = 0.11;
+const STEP_INTERVAL = 0.28;
+
 interface PaperPlayerProps {
-  playerPosRef: React.MutableRefObject<THREE.Vector3>;
+  playerPosRef: React.RefObject<THREE.Vector3>;
+}
+
+/** Typing fields swallow every game key; focused buttons/links keep Space/Enter for themselves. */
+function shouldIgnoreKey(event: KeyboardEvent): boolean {
+  const target = event.target;
+  if (!(target instanceof HTMLElement)) return false;
+  if (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT'].includes(target.tagName)) return true;
+  return (event.code === 'Space' || event.code === 'Enter') && ['BUTTON', 'A'].includes(target.tagName);
+}
+
+function createPlayerResources() {
+  const sheet = createProceduralPlayerSheet();
+  setSpriteFrame(sheet, 'idle', 0);
+  // Same texture as the visible material → the shadow is the exact cut-out of the current frame
+  const depthMaterial = new THREE.MeshDepthMaterial({
+    depthPacking: THREE.RGBADepthPacking,
+    map: sheet.texture,
+    alphaTest: 0.5,
+  });
+  return {
+    sheet,
+    depthMaterial,
+    dispose: () => {
+      sheet.texture.dispose();
+      depthMaterial.dispose();
+    },
+  };
 }
 
 /**
- * Paper Mario / HD-2D character sprite inside the 3D voxel attic:
- * - PlaneGeometry inside <Billboard> (lockX/lockZ so it stands upright)
- * - NearestFilter for razor-sharp pixel art
- * - customDepthMaterial with alphaTest so the exact cutout casts real 3D shadows
- * - Iconic Paper Mario 180-degree Y-flip + subtle squash/stretch on jump & walk
+ * Paper Mario / HD-2D player: a pixel-art cut-out living in the 3D voxel attic.
+ * - Billboard (lockX/lockZ) plane + alphaTest + customDepthMaterial → real silhouette shadow
+ * - Spring-driven 180° paper flip, squash & stretch on take-off/landing, walking tilt
+ * - Spritesheet frames swapped through the texture UV offset (no per-frame allocations)
+ * - Pixel dust puffs while running and on landing
+ * - Box opening choreography: walk to the box, face it, gesture, then reveal the overlay
  */
 export function PaperPlayer({ playerPosRef }: PaperPlayerProps) {
-  const groupRef = useRef<THREE.Group>(null);
-  const flipGroupRef = useRef<THREE.Group>(null);
+  const { sheet, depthMaterial } = useDisposable(createPlayerResources);
+  const [dustPool] = useState(() => createDustPool(DUST_CAPACITY));
+
+  const rootRef = useRef<THREE.Group>(null);
+  const flipRef = useRef<THREE.Group>(null);
+  const bodyRef = useRef<THREE.Group>(null);
+
   const keysRef = useRef<Record<string, boolean>>({});
-  const velocityYRef = useRef(0);
-  const facingRef = useRef<1 | -1>(1);
-  const bobPhaseRef = useRef(0);
-  const stepCooldownRef = useRef(0);
-
-  // Placeholder sprite texture using Mario's pixel-art brand logo until dedicated full-body PNG spritesheet is added
-  const { texture, depthMaterial } = useMemo(() => {
-    const tex = new THREE.TextureLoader().load('/brand/logo.jpeg');
-    tex.magFilter = THREE.NearestFilter;
-    tex.minFilter = THREE.NearestFilter;
-    tex.colorSpace = THREE.SRGBColorSpace;
-
-    const depth = new THREE.MeshDepthMaterial({
-      depthPacking: THREE.RGBADepthPacking,
-      map: tex,
-      alphaTest: 0.5,
-    });
-
-    return { texture: tex, depthMaterial: depth };
-  }, []);
+  const velocityY = useRef(0);
+  const facing = useRef<1 | -1>(1);
+  const flip = useRef<SpringState>({ value: 0, velocity: 0 });
+  const squash = useRef<SpringState>({ value: 0, velocity: 0 });
+  const tilt = useRef(0);
+  const wasAirborne = useRef(false);
+  const stepCooldown = useRef(0);
+  const dustCooldown = useRef(0);
+  const walkTime = useRef(0);
+  const openTime = useRef(0);
+  const animation = useRef<{ clip: PlayerAnimation; frame: number; time: number }>({
+    clip: 'idle',
+    frame: 0,
+    time: 0,
+  });
+  const approach = useRef<ApproachPoint>({ x: 0, z: 0, facing: 1 });
 
   useEffect(() => {
-    return () => {
-      texture.dispose();
-      depthMaterial.dispose();
-    };
-  }, [texture, depthMaterial]);
+    const keys = keysRef.current;
 
-  useEffect(() => {
-    const onKeyDown = (e: KeyboardEvent) => {
-      const code = e.code;
-      keysRef.current[code] = true;
-
+    const onKeyDown = (event: KeyboardEvent) => {
       const state = usePortfolioStore.getState();
-      if (state.activeBox) {
-        if (code === 'Escape') state.closeBox();
+      if (event.code === 'Escape') {
+        // Cancels a pending walk, the opening choreography or the open overlay
+        if (state.activeBox || state.openingBox || state.walkTargetBox) state.closeBox();
         return;
       }
-      if (!state.lightOn) return;
+      if (shouldIgnoreKey(event)) return;
+      keys[event.code] = true;
 
-      if (code === 'Space' && playerPosRef.current.y <= 0.01) {
-        velocityYRef.current = JUMP_VELOCITY;
+      if (state.introPhase !== 'ready' || state.activeBox || state.openingBox) return;
+
+      if (event.code === 'Space' && playerPosRef.current.y <= 0.01) {
+        velocityY.current = JUMP_VELOCITY;
+        squash.current.velocity += TAKEOFF_STRETCH;
         playSfx('jump');
       }
 
-      if ((code === 'KeyE' || code === 'Enter') && state.nearbyBox) {
-        playSfx('boxOpen');
-        state.openBox(state.nearbyBox);
+      if ((event.code === 'KeyE' || event.code === 'Enter') && state.nearbyBox) {
+        playSfx('blip');
+        state.requestWalkToBox(state.nearbyBox);
       }
     };
 
-    const onKeyUp = (e: KeyboardEvent) => {
-      keysRef.current[e.code] = false;
+    const onKeyUp = (event: KeyboardEvent) => {
+      keys[event.code] = false;
+    };
+
+    // Avoid "stuck" movement when the window loses focus with a key held down
+    const onBlur = () => {
+      for (const code of Object.keys(keys)) keys[code] = false;
     };
 
     window.addEventListener('keydown', onKeyDown);
     window.addEventListener('keyup', onKeyUp);
+    window.addEventListener('blur', onBlur);
     return () => {
       window.removeEventListener('keydown', onKeyDown);
       window.removeEventListener('keyup', onKeyUp);
+      window.removeEventListener('blur', onBlur);
     };
   }, [playerPosRef]);
 
   useFrame((_, delta) => {
     const state = usePortfolioStore.getState();
-    if (!state.lightOn || state.activeBox || !groupRef.current || !flipGroupRef.current) return;
+    const root = rootRef.current;
+    const flipGroup = flipRef.current;
+    const body = bodyRef.current;
+    if (state.activeBox || !root || !flipGroup || !body) return;
 
     const dt = Math.min(delta, 0.05);
-    const keys = keysRef.current;
+    const pos = playerPosRef.current;
+    const playable = state.introPhase === 'ready';
+    const opening = state.openingBox;
+    const grounded = pos.y <= 0.01;
 
+    // --- Input: keyboard or automatic walk toward the clicked / selected box -------------
     let moveX = 0;
     let moveZ = 0;
-    if (keys['KeyA'] || keys['ArrowLeft']) moveX -= 1;
-    if (keys['KeyD'] || keys['ArrowRight']) moveX += 1;
-    if (keys['KeyW'] || keys['ArrowUp']) moveZ -= 1;
-    if (keys['KeyS'] || keys['ArrowDown']) moveZ += 1;
+    if (playable && !opening) {
+      const keys = keysRef.current;
+      if (keys.KeyA || keys.ArrowLeft) moveX -= 1;
+      if (keys.KeyD || keys.ArrowRight) moveX += 1;
+      if (keys.KeyW || keys.ArrowUp) moveZ -= 1;
+      if (keys.KeyS || keys.ArrowDown) moveZ += 1;
 
-    // Manual keyboard input cancels automatic click-to-walk
-    if (moveX !== 0 || moveZ !== 0) {
-      if (state.walkTargetBox) state.requestWalkToBox(null);
-    } else if (state.walkTargetBox) {
-      const target = ATTIC_BOX_LAYOUT.find((b) => b.id === state.walkTargetBox);
-      if (target) {
-        // Stand slightly in front of the box
-        const goalX = target.x;
-        const goalZ = target.z + 1.25;
-        const dx = goalX - playerPosRef.current.x;
-        const dz = goalZ - playerPosRef.current.z;
-        const dist = Math.hypot(dx, dz);
+      if (moveX !== 0 || moveZ !== 0) {
+        if (state.walkTargetBox) state.requestWalkToBox(null);
+        walkTime.current = 0;
+      } else if (state.walkTargetBox) {
+        const box = getBoxLayout(state.walkTargetBox);
+        if (box) {
+          const goal = getBoxApproachPoint(box, approach.current);
+          const dx = goal.x - pos.x;
+          const dz = goal.z - pos.z;
+          const dist = Math.hypot(dx, dz);
+          walkTime.current += dt;
 
-        if (dist < 0.25) {
-          playSfx('boxOpen');
-          state.openBox(target.id);
-          return;
+          if (dist < ARRIVAL_DISTANCE || walkTime.current > WALK_TIMEOUT) {
+            // Arrived: face the box and start the opening choreography (discrete store event)
+            facing.current = goal.facing;
+            walkTime.current = 0;
+            openTime.current = 0;
+            if (grounded) velocityY.current = OPEN_HOP_VELOCITY;
+            squash.current.velocity += TAKEOFF_STRETCH * 0.6;
+            playSfx('boxOpen');
+            state.beginOpenBox(box.id);
+          } else {
+            moveX = dx / dist;
+            moveZ = dz / dist;
+          }
         }
-        moveX = dx / dist;
-        moveZ = dz / dist;
+      } else {
+        walkTime.current = 0;
       }
     }
 
+    if (opening) {
+      openTime.current += dt;
+      if (openTime.current >= OPEN_DURATION) state.finishOpenBox();
+    }
+
+    // --- Horizontal movement with AABB collisions ---------------------------------------
     const isMoving = moveX !== 0 || moveZ !== 0;
     if (isMoving) {
-      const len = Math.hypot(moveX, moveZ) || 1;
+      const len = Math.hypot(moveX, moveZ);
       const nx = moveX / len;
       const nz = moveZ / len;
-
-      if (Math.abs(nx) > 0.1) facingRef.current = nx < 0 ? -1 : 1;
+      if (Math.abs(nx) > 0.1) facing.current = nx < 0 ? -1 : 1;
 
       const resolved = resolveFloorMovement(
-        playerPosRef.current.x + nx * WALK_SPEED * dt,
-        playerPosRef.current.z + nz * WALK_SPEED * dt,
+        pos.x + nx * WALK_SPEED * dt,
+        pos.z + nz * WALK_SPEED * dt,
         PLAYER_RADIUS,
         ATTIC_BOX_LAYOUT,
       );
-      playerPosRef.current.x = resolved.x;
-      playerPosRef.current.z = resolved.z;
+      pos.x = resolved.x;
+      pos.z = resolved.z;
 
-      bobPhaseRef.current += dt * 14;
-      stepCooldownRef.current -= dt;
-      if (stepCooldownRef.current <= 0 && playerPosRef.current.y <= 0.01) {
-        playSfx('step');
-        stepCooldownRef.current = 0.28;
+      if (grounded) {
+        stepCooldown.current -= dt;
+        if (stepCooldown.current <= 0) {
+          playSfx('step');
+          stepCooldown.current = STEP_INTERVAL;
+        }
+        dustCooldown.current -= dt;
+        if (dustCooldown.current <= 0) {
+          emitDust(dustPool, pos.x - facing.current * 0.22, 0.05, pos.z + 0.05, 1, 0.6);
+          dustCooldown.current = DUST_INTERVAL;
+        }
       }
+    }
+
+    // --- Vertical: gravity, jump, landing ----------------------------------------------
+    velocityY.current += GRAVITY * dt;
+    pos.y += velocityY.current * dt;
+    if (pos.y < 0) {
+      if (wasAirborne.current) {
+        const impact = Math.min(LANDING_SQUASH_MAX, Math.abs(velocityY.current) * 0.6);
+        squash.current.velocity -= impact;
+        emitDust(dustPool, pos.x, 0.05, pos.z + 0.05, 6, 1.4);
+      }
+      pos.y = 0;
+      velocityY.current = 0;
+    }
+    wasAirborne.current = pos.y > 0.01;
+    root.position.set(pos.x, pos.y, pos.z);
+
+    // --- Paper flip, squash & stretch, tilt ----------------------------------------------
+    stepSpring(flip.current, facing.current === 1 ? 0 : Math.PI, FLIP_SPRING, dt);
+    flipGroup.rotation.y = flip.current.value;
+
+    stepSpring(squash.current, 0, SQUASH_SPRING, dt);
+    const s = THREE.MathUtils.clamp(squash.current.value * 0.06, -0.3, 0.3);
+    body.scale.set(1 - s * 0.5, 1 + s, 1);
+
+    tilt.current = THREE.MathUtils.damp(tilt.current, isMoving && grounded ? WALK_TILT : 0, 10, dt);
+    body.rotation.z = tilt.current;
+
+    // --- Spritesheet frame selection (only touches the UV offset when the frame changes) --
+    const anim = animation.current;
+    let clip: PlayerAnimation;
+    let frame: number;
+    if (opening) {
+      clip = 'openBox';
+      frame = openTime.current < OPEN_GESTURE_SWITCH ? 0 : 1;
+    } else if (wasAirborne.current) {
+      clip = 'jump';
+      frame = velocityY.current > 0 ? 0 : 1;
     } else {
-      bobPhaseRef.current = 0;
+      clip = isMoving ? 'walk' : 'idle';
+      anim.time = clip === anim.clip ? anim.time + dt : 0;
+      const { fps, frames } = sheet.layout.animations[clip];
+      frame = Math.floor(anim.time * fps) % frames;
+    }
+    if (clip !== anim.clip || frame !== anim.frame) {
+      anim.clip = clip;
+      anim.frame = frame;
+      setSpriteFrame(sheet, clip, frame);
     }
 
-    // Simple Mario-like gravity & jump
-    velocityYRef.current += GRAVITY * dt;
-    playerPosRef.current.y += velocityYRef.current * dt;
-    if (playerPosRef.current.y < 0) {
-      playerPosRef.current.y = 0;
-      velocityYRef.current = 0;
-    }
-
-    const walkBob = isMoving && playerPosRef.current.y === 0 ? Math.abs(Math.sin(bobPhaseRef.current)) * 0.1 : 0;
-    groupRef.current.position.set(
-      playerPosRef.current.x,
-      playerPosRef.current.y + 0.72 + walkBob,
-      playerPosRef.current.z,
-    );
-
-    // Paper Mario 180-degree Y-flip transition
-    const targetRotY = facingRef.current === 1 ? 0 : Math.PI;
-    flipGroupRef.current.rotation.y = THREE.MathUtils.lerp(
-      flipGroupRef.current.rotation.y,
-      targetRotY,
-      dt * 16,
-    );
-
-    const nearby = findNearestInteractableBox(playerPosRef.current.x, playerPosRef.current.z);
-    if (nearby !== state.nearbyBox) {
-      state.setNearbyBox(nearby);
-    }
+    // --- Proximity prompt (discrete store update only when it changes) -------------------
+    const nearby = playable && !opening ? findNearestInteractableBox(pos.x, pos.z) : null;
+    if (nearby !== state.nearbyBox) state.setNearbyBox(nearby);
   });
 
   return (
-    <group ref={groupRef} position={[0, 0.72, 0.5]}>
-      <Billboard lockX lockZ>
-        <group ref={flipGroupRef}>
-          <mesh castShadow receiveShadow customDepthMaterial={depthMaterial}>
-            <planeGeometry args={[1.25, 1.25]} />
-            <meshStandardMaterial
-              map={texture}
-              transparent
-              alphaTest={0.5}
-              side={THREE.DoubleSide}
-              roughness={0.85}
-            />
-          </mesh>
-        </group>
-      </Billboard>
-    </group>
+    <>
+      <group ref={rootRef} position={[0, 0, 0.5]}>
+        <Billboard lockX lockZ>
+          <group ref={flipRef}>
+            <group ref={bodyRef}>
+              <mesh position={[0, SPRITE_CENTER_Y, 0]} castShadow receiveShadow customDepthMaterial={depthMaterial}>
+                <planeGeometry args={[SPRITE_SIZE, SPRITE_SIZE]} />
+                {/* alphaTest cut-out (no blending): single pass, no transparency sorting issues */}
+                <meshStandardMaterial
+                  map={sheet.texture}
+                  alphaTest={0.5}
+                  side={THREE.DoubleSide}
+                  roughness={0.85}
+                />
+              </mesh>
+            </group>
+          </group>
+        </Billboard>
+      </group>
+      <PlayerDust pool={dustPool} />
+    </>
   );
 }

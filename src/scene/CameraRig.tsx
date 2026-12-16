@@ -22,10 +22,12 @@ export function CameraRig({ playerPosRef }: CameraRigProps) {
 
   useFrame((_, delta) => {
     const dt = Math.min(delta, 0.05);
-    const activeBox = usePortfolioStore.getState().activeBox;
+    const { activeBox, openingBox } = usePortfolioStore.getState();
+    // Start the cinematic zoom as soon as the opening choreography begins
+    const focusBox = activeBox ?? openingBox;
 
-    if (activeBox) {
-      const box = ATTIC_BOX_LAYOUT.find((b) => b.id === activeBox);
+    if (focusBox) {
+      const box = ATTIC_BOX_LAYOUT.find((b) => b.id === focusBox);
       if (box) {
         desiredPos.current.set(box.x, 2.9, box.z + 3.4);
         desiredLookAt.current.set(box.x, 0.9, box.z);

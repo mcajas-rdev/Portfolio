@@ -54,7 +54,8 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
   const activeBox = usePortfolioStore((s) => s.activeBox);
   const hoveredBox = usePortfolioStore((s) => s.hoveredBox);
   const nearbyBox = usePortfolioStore((s) => s.nearbyBox);
-  const lightOn = usePortfolioStore((s) => s.lightOn);
+  const openingBox = usePortfolioStore((s) => s.openingBox);
+  const introReady = usePortfolioStore((s) => s.introPhase === 'ready');
   const isHighlighted = hoveredBox === id || nearbyBox === id;
 
   useEffect(() => {
@@ -65,9 +66,13 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
 
   useFrame((state, delta) => {
     const store = usePortfolioStore.getState();
-    const isOpen = store.activeBox === id;
+    // The lid already opens during the short opening choreography, before the overlay shows
+    const isOpen = store.activeBox === id || store.openingBox === id;
+    // Playable in moonlight too: only the intro (before the first cord pull) blocks interaction
     const highlighted =
-      !isOpen && store.lightOn && (store.hoveredBox === id || store.nearbyBox === id);
+      !isOpen &&
+      store.introPhase === 'ready' &&
+      (store.hoveredBox === id || store.nearbyBox === id);
     const dt = Math.min(delta, 0.1);
 
     // Lid: spring toward open / peek / closed, with periodic hops while highlighted
@@ -115,7 +120,7 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
 
   const handleSelect = () => {
     const store = usePortfolioStore.getState();
-    if (!store.lightOn) return;
+    if (store.introPhase !== 'ready' || store.activeBox || store.openingBox) return;
     playSfx('blip');
     store.requestWalkToBox(id);
   };
@@ -192,8 +197,8 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
         )}
       </group>
 
-      {/* Floating retro label when attic light is on */}
-      {lightOn && !activeBox && (
+      {/* Floating retro label, visible with the bulb on or off once inside the attic */}
+      {introReady && !activeBox && !openingBox && (
         <Html position={[0, 1.85, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
           <button
             type="button"
