@@ -36,6 +36,24 @@ export interface UiDictionary {
   scene: {
     pullCord: string;
   };
+  rpg: {
+    slotsLabel: string;
+    stageLabel: string;
+    /** Uses the `{item}` placeholder. */
+    holdingCaption: string;
+    inspect: string;
+    previous: string;
+    next: string;
+    /** Uses `{current}` and `{total}` placeholders. */
+    position: string;
+    keyboardHint: string;
+    attributesLabel: string;
+    attributes: {
+      category: string;
+      ritual: string;
+      effect: string;
+    };
+  };
   crt: {
     model: string;
     powerLabel: string;
@@ -104,6 +122,22 @@ export const translations: Record<Locale, UiDictionary> = {
     scene: {
       pullCord: 'Tirar de la cuerda',
     },
+    rpg: {
+      slotsLabel: 'Ranuras del inventario',
+      stageLabel: 'Escenario de inspección',
+      holdingCaption: 'Mario inspecciona: {item}',
+      inspect: 'Inspeccionar',
+      previous: 'Objeto anterior',
+      next: 'Objeto siguiente',
+      position: 'Objeto {current} de {total}',
+      keyboardHint: '← / → para cambiar',
+      attributesLabel: 'Atributos del objeto',
+      attributes: {
+        category: 'Tipo',
+        ritual: 'Ritual',
+        effect: 'Efecto',
+      },
+    },
     crt: {
       model: 'MC-84 Holo-Term',
       powerLabel: 'Power',
@@ -168,6 +202,22 @@ export const translations: Record<Locale, UiDictionary> = {
     },
     scene: {
       pullCord: 'Pull the cord',
+    },
+    rpg: {
+      slotsLabel: 'Inventory slots',
+      stageLabel: 'Inspection stage',
+      holdingCaption: 'Mario inspects: {item}',
+      inspect: 'Inspect',
+      previous: 'Previous item',
+      next: 'Next item',
+      position: 'Item {current} of {total}',
+      keyboardHint: '← / → to switch',
+      attributesLabel: 'Item attributes',
+      attributes: {
+        category: 'Type',
+        ritual: 'Ritual',
+        effect: 'Effect',
+      },
     },
     crt: {
       model: 'MC-84 Holo-Term',

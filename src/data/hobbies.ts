@@ -17,6 +17,11 @@ export const hobbies: HobbyItem[] = [
     },
     accentColor: '#f43f5e',
     voxelModelId: 'friends-frame',
+    attributes: {
+      category: { es: 'Objeto clave', en: 'Key item' },
+      ritual: { es: 'Fines de semana y sobremesas largas', en: 'Weekends and long after-dinner chats' },
+      effect: { es: '+100 de energía · Restaura la moral', en: '+100 energy · Restores morale' },
+    },
   },
   {
     id: 'gym',
@@ -34,6 +39,11 @@ export const hobbies: HobbyItem[] = [
     },
     accentColor: '#f59e0b',
     voxelModelId: 'dumbbell',
+    attributes: {
+      category: { es: 'Equipo de fuerza', en: 'Strength gear' },
+      ritual: { es: '4–5 sesiones por semana', en: '4–5 sessions a week' },
+      effect: { es: '+Constancia · Despeja la mente', en: '+Consistency · Clears the mind' },
+    },
   },
   {
     id: 'padel',
@@ -51,6 +61,11 @@ export const hobbies: HobbyItem[] = [
     },
     accentColor: '#22c55e',
     voxelModelId: 'padel-racket',
+    attributes: {
+      category: { es: 'Arma de equipo', en: 'Team weapon' },
+      ritual: { es: 'Partidos con amigos al caer la tarde', en: 'Matches with friends at sunset' },
+      effect: { es: '+Reflejos · +Comunicación', en: '+Reflexes · +Communication' },
+    },
   },
   {
     id: 'gaming-tech',
@@ -68,5 +83,10 @@ export const hobbies: HobbyItem[] = [
     },
     accentColor: '#38bdf8',
     voxelModelId: 'retro-gamepad',
+    attributes: {
+      category: { es: 'Reliquia de origen', en: 'Origin relic' },
+      ritual: { es: 'Desde la infancia, sin pausa', en: 'Since childhood, never paused' },
+      effect: { es: 'Desbloquea la curiosidad por el código', en: 'Unlocks curiosity for code' },
+    },
   },
 ];

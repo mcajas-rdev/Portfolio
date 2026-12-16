@@ -74,10 +74,14 @@ export interface CrateKit {
   led: THREE.BufferGeometry;
   sticker: THREE.BufferGeometry;
   beam: THREE.BufferGeometry;
+  /** Hobbies only: pixel star that floats out of the open crate (reuses `textures.star`). */
+  floatingStar: THREE.BufferGeometry;
   frameMaterial: THREE.MeshStandardMaterial;
   lidMaterial: THREE.MeshStandardMaterial;
   /** Only the Projects crate owns a beam, so it may drive this material's opacity directly. */
   beamMaterial: THREE.MeshBasicMaterial;
+  /** Unlit so the star reads as a glowing pickup in moonlight too; only the Hobbies crate drives it. */
+  starMaterial: THREE.MeshBasicMaterial;
   dispose: () => void;
 }
 
@@ -131,7 +135,16 @@ export function createCrateKit(textures: AtticTextures): CrateKit {
     fog: false,
   });
 
-  const geometries = [body, frame, lid, emblemPlate, glow, led, sticker, beam];
+  // Centred plane: the crate spins it around Y, so both faces show the (symmetric) star
+  const floatingStar = new THREE.PlaneGeometry(0.62, 0.62);
+  const starMaterial = new THREE.MeshBasicMaterial({
+    map: textures.star,
+    alphaTest: 0.5,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+  });
+
+  const geometries = [body, frame, lid, emblemPlate, glow, led, sticker, beam, floatingStar];
   return {
     body,
     frame,
@@ -141,14 +154,17 @@ export function createCrateKit(textures: AtticTextures): CrateKit {
     led,
     sticker,
     beam,
+    floatingStar,
     frameMaterial,
     lidMaterial,
     beamMaterial,
+    starMaterial,
     dispose: () => {
       for (const geometry of geometries) geometry.dispose();
       frameMaterial.dispose();
       lidMaterial.dispose();
       beamMaterial.dispose();
+      starMaterial.dispose();
     },
   };
 }

@@ -32,6 +32,12 @@ const GLOW_LAMBDA = 8;
 /** The hologram beam trails the lid slightly, so it reads as projected out of the open crate. */
 const BEAM_LAMBDA = 5;
 const BEAM_OPACITY = 0.8;
+/** Hobbies only: the sticker's star rises out of the open crate, floats and spins. */
+const STAR_LAMBDA = 4;
+const STAR_REST_Y = 1.0;
+const STAR_RISE = 1.15;
+const STAR_SPIN_SPEED = 1.6;
+const STAR_BOB = 0.06;
 
 /**
  * Interactive voxel crate: textured wooden body, darker timber edges with iron hinges,
@@ -50,11 +56,14 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
   const glowMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const ledMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
   const beamRef = useRef<THREE.Mesh>(null);
+  const starRef = useRef<THREE.Mesh>(null);
 
   const lid = useRef<SpringState>({ value: 0, velocity: 0 });
   const scale = useRef<SpringState>({ value: 1, velocity: 0 });
   const glowLevel = useRef(0);
   const beamLevel = useRef(0);
+  const starLevel = useRef(0);
+  const starBob = useRef(0);
   const hopTimer = useRef(0);
 
   const activeBox = usePortfolioStore((s) => s.activeBox);
@@ -129,13 +138,41 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
       kit.beamMaterial.opacity = BEAM_OPACITY * beamLevel.current;
     }
 
+    // Hobbies only: a pixel star emerges, floats and spins while the crate opens. Once the overlay
+    // is up it snaps to its final height and freezes: a spinning star behind the blurred backdrop
+    // would keep the demand frameloop (and the backdrop blur) re-rendering every frame for nothing.
+    let starMoving = false;
+    const star = starRef.current;
+    if (star) {
+      const overlayUp = store.activeBox === id;
+      const starTarget = isOpen ? 1 : 0;
+      starLevel.current = overlayUp
+        ? starTarget
+        : THREE.MathUtils.damp(starLevel.current, starTarget, STAR_LAMBDA, dt);
+      const rising = Math.abs(starLevel.current - starTarget) >= 0.002;
+      if (!rising) starLevel.current = starTarget;
+      const level = starLevel.current;
+      star.visible = level > 0.01;
+      if (star.visible) {
+        const animated = !overlayUp;
+        if (animated) {
+          const time = state.clock.elapsedTime;
+          starBob.current = Math.sin(time * 2.1) * STAR_BOB;
+          star.rotation.y = time * STAR_SPIN_SPEED;
+        }
+        star.position.y = STAR_REST_Y + STAR_RISE * level + starBob.current * level;
+        star.scale.setScalar(Math.max(level, 0.001));
+        starMoving = animated || rising;
+      }
+    }
+
     if (ledMaterialRef.current) {
       const blinkOn = Math.floor(state.clock.elapsedTime * 2.2) % 2 === 0;
       ledMaterialRef.current.emissiveIntensity = blinkOn ? 3 : 0.35;
     }
 
     // Keep animating under frameloop="demand" (box open) until every spring settles
-    if (lidMoving || scaleMoving || glowMoving || beamMoving) invalidate();
+    if (lidMoving || scaleMoving || glowMoving || beamMoving || starMoving) invalidate();
   });
 
   const handleSelect = () => {
@@ -217,6 +254,18 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
             raycast={() => undefined}
           />
         </>
+      )}
+
+      {id === 'hobbies' && (
+        // Shared kit geometry/material (disposed with the kit); 1 draw call, only while visible
+        <mesh
+          ref={starRef}
+          geometry={kit.floatingStar}
+          material={kit.starMaterial}
+          position={[0, STAR_REST_Y, 0]}
+          visible={false}
+          raycast={() => undefined}
+        />
       )}
 
       {/* Hinged voxel lid */}

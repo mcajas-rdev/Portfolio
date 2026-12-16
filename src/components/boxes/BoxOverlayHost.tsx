@@ -11,9 +11,11 @@ export function BoxOverlayHost() {
   const activeBox = usePortfolioStore((s) => s.activeBox);
   const closeBox = usePortfolioStore((s) => s.closeBox);
 
-  const isPaperTheme = activeBox === 'education' || activeBox === 'experience';
-  // Box 3 brings its own CRT casing as the frame, so the host drops its border, fill and padding.
+  // Boxes 1–2 share the paper sheet frame below. Box 3 brings its own CRT casing as the frame, so the host drops its border, fill and padding.
   const isCrt = activeBox === 'projects';
+  // Box 4 likewise brings its own frame: the RPG chest.
+  const isRpg = activeBox === 'hobbies';
+  const ownsFrame = isCrt || isRpg;
 
   return (
     <AnimatePresence>
@@ -34,13 +36,9 @@ export function BoxOverlayHost() {
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
             className={`relative max-h-[82vh] w-full overflow-y-auto ${
-              isCrt
-                ? 'max-w-4xl rounded-[22px] text-stone-100 sm:rounded-[28px]'
-                : `max-w-3xl rounded-xl border-2 p-5 shadow-2xl sm:p-6 ${
-                    isPaperTheme
-                      ? 'border-amber-900/40 bg-[#faf4e8] text-stone-900'
-                      : 'border-rose-500/50 bg-stone-950 text-stone-100'
-                  }`
+              ownsFrame
+                ? `max-w-4xl text-stone-100 ${isCrt ? 'rounded-[22px] sm:rounded-[28px]' : 'rounded-[18px] sm:rounded-[22px]'}`
+                : `max-w-3xl rounded-xl border-2 border-amber-900/40 bg-[#faf4e8] p-5 text-stone-900 shadow-2xl sm:p-6`
             }`}
           >
             <button
@@ -50,9 +48,9 @@ export function BoxOverlayHost() {
               className={`absolute z-10 inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 font-mono text-xs transition ${
                 isCrt
                   ? 'right-5 top-5 border-black/40 bg-stone-950/85 text-stone-100 shadow-md hover:bg-stone-800 sm:right-8 sm:top-8'
-                  : isPaperTheme
-                    ? 'right-4 top-4 border-amber-900/30 text-stone-700 hover:bg-amber-900/10'
-                    : 'right-4 top-4 border-stone-700 text-stone-300 hover:bg-stone-800'
+                  : isRpg
+                    ? 'right-5 top-[18px] border-amber-300/80 bg-stone-950 text-amber-100 shadow-md hover:bg-stone-800 sm:right-7 sm:top-[22px]'
+                    : 'right-4 top-4 border-amber-900/30 text-stone-700 hover:bg-amber-900/10'
               }`}
             >
               <X className="h-3.5 w-3.5" />
