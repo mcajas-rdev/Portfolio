@@ -31,3 +31,292 @@
     rgba(0, 0, 0, 0.22) 4px
   );
 }
+
+/* ---------------------------------------------------------------------------------------------
+ * Box 3 · MC-84 Holo-Term
+ * Putty-plastic casing around a phosphor tube; the hologram beam is the one loud element.
+ * ------------------------------------------------------------------------------------------- */
+@theme {
+  --color-putty: #d6ccb4;
+  --color-putty-shade: #ab9f84;
+  --color-bezel: #24211c;
+  --color-crt-glass: #03110d;
+  --color-phosphor: #8dffcf;
+  --color-holo: #6ee7f9;
+}
+
+.crt-chassis {
+  background:
+    linear-gradient(180deg, rgb(255 255 255 / 0.35), transparent 18%),
+    linear-gradient(0deg, rgb(0 0 0 / 0.12), transparent 30%),
+    var(--color-putty);
+  box-shadow:
+    inset 0 2px 0 rgb(255 255 255 / 0.55),
+    inset 0 -3px 0 var(--color-putty-shade),
+    0 24px 60px -18px rgb(0 0 0 / 0.75);
+}
+
+.crt-bezel {
+  background: var(--color-bezel);
+  box-shadow:
+    inset 0 3px 6px rgb(0 0 0 / 0.7),
+    0 1px 0 rgb(255 255 255 / 0.45);
+}
+
+.crt-tube {
+  background: radial-gradient(120% 90% at 50% 40%, #082a20 0%, var(--color-crt-glass) 70%);
+  box-shadow: inset 0 0 40px rgb(0 0 0 / 0.85);
+}
+
+.crt-glass {
+  background:
+    linear-gradient(160deg, rgb(255 255 255 / 0.07) 0%, transparent 28%),
+    radial-gradient(130% 110% at 50% 50%, transparent 58%, rgb(0 0 0 / 0.62) 100%),
+    repeating-linear-gradient(to bottom, transparent 0 2px, rgb(0 0 0 / 0.24) 2px 3px);
+}
+
+.crt-badge {
+  color: #f3ead2;
+  background: #5b5347;
+  box-shadow: inset 0 1px 0 rgb(255 255 255 / 0.18), 0 1px 0 rgb(255 255 255 / 0.5);
+}
+
+.crt-vents {
+  background: repeating-linear-gradient(
+    90deg,
+    var(--color-putty-shade) 0 3px,
+    #8c8169 3px 4px,
+    transparent 4px 9px
+  );
+  border-radius: 2px;
+  box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.25);
+}
+
+.crt-led {
+  background: #f59e0b;
+  box-shadow: 0 0 6px 1px rgb(245 158 11 / 0.7), inset 0 -1px 1px rgb(0 0 0 / 0.3);
+}
+.crt-led[data-power='on'],
+.crt-led[data-power='booting'] {
+  background: #4ade80;
+  box-shadow: 0 0 8px 2px rgb(74 222 128 / 0.75), inset 0 -1px 1px rgb(0 0 0 / 0.3);
+}
+
+.crt-power {
+  color: #3f3a31;
+  background: linear-gradient(180deg, #ece4cf, #bfb399);
+  box-shadow:
+    0 3px 0 #8a7f66,
+    0 5px 10px rgb(0 0 0 / 0.3),
+    inset 0 1px 0 rgb(255 255 255 / 0.7);
+  transition: transform 90ms ease-out, box-shadow 90ms ease-out;
+}
+/* Latching key: stays pushed in while the terminal is on */
+.crt-power[data-on='true'] {
+  transform: translateY(2px);
+  box-shadow:
+    0 1px 0 #8a7f66,
+    0 2px 4px rgb(0 0 0 / 0.3),
+    inset 0 1px 2px rgb(0 0 0 / 0.2);
+}
+.crt-power:active {
+  transform: translateY(3px);
+  box-shadow: 0 0 0 #8a7f66, inset 0 2px 3px rgb(0 0 0 / 0.3);
+}
+
+.crt-power:focus-visible,
+.crt-key:focus-visible,
+.crt-cta:focus-visible,
+.holo-emblem:focus-visible {
+  outline: 2px solid var(--color-holo);
+  outline-offset: 3px;
+}
+
+.crt-key {
+  color: var(--color-phosphor);
+  border: 1px solid rgb(141 255 207 / 0.3);
+  background: rgb(141 255 207 / 0.06);
+  transition: background-color 120ms;
+}
+.crt-key:hover {
+  background: rgb(141 255 207 / 0.16);
+}
+
+.crt-cta {
+  color: var(--color-phosphor);
+  border: 1px solid rgb(141 255 207 / 0.55);
+  transition: background-color 120ms, box-shadow 120ms;
+}
+.crt-cta:hover {
+  background: rgb(141 255 207 / 0.12);
+}
+.crt-cta--primary {
+  color: var(--color-crt-glass);
+  background: var(--color-phosphor);
+  border-color: var(--color-phosphor);
+  box-shadow: 0 0 18px rgb(141 255 207 / 0.35);
+}
+.crt-cta--primary:hover {
+  background: #b5ffe0;
+  box-shadow: 0 0 26px rgb(141 255 207 / 0.55);
+}
+
+.crt-status::after {
+  content: '_';
+  margin-left: 0.15em;
+  animation: crt-cursor 1s steps(1) infinite;
+}
+
+.crt-standby {
+  background: radial-gradient(60% 50% at 50% 45%, #101a16, #050807);
+}
+.crt-afterglow {
+  background: #d9fff0;
+  box-shadow: 0 0 10px 3px rgb(141 255 207 / 0.6);
+  animation: crt-afterglow 1.4s ease-out both;
+}
+
+/* Hologram projector ------------------------------------------------------------------------ */
+.holo-beam {
+  --holo: var(--color-holo);
+  background:
+    repeating-linear-gradient(90deg, transparent 0 7px, rgb(110 231 249 / 0.07) 7px 8px),
+    linear-gradient(0deg, rgb(110 231 249 / 0.34), rgb(110 231 249 / 0.1) 55%, transparent 92%);
+  clip-path: polygon(40% 100%, 60% 100%, 80% 0%, 20% 0%);
+  mask-image: linear-gradient(0deg, #000 30%, transparent 100%);
+  animation: holo-shimmer 3.2s linear infinite;
+}
+
+.holo-lens {
+  background: radial-gradient(closest-side, #e6fffb, var(--color-holo) 45%, rgb(110 231 249 / 0) 100%);
+  box-shadow: 0 0 22px 4px rgb(110 231 249 / 0.45);
+}
+
+.holo-emblem {
+  opacity: 0.5;
+  filter: drop-shadow(0 0 4px var(--holo));
+  transition:
+    width 260ms cubic-bezier(0.2, 0.8, 0.2, 1),
+    opacity 200ms,
+    filter 200ms;
+  animation: holo-float 3.4s ease-in-out infinite;
+}
+.holo-emblem:hover {
+  opacity: 0.8;
+}
+.holo-emblem[data-active='true'] {
+  opacity: 1;
+  filter: drop-shadow(0 0 6px var(--holo)) drop-shadow(0 0 18px var(--holo));
+}
+.holo-glyph {
+  color: var(--holo);
+  /* Hologram scan bands: thin dimmed rows through the artwork only, never its background */
+  mask-image: repeating-linear-gradient(to bottom, #000 0 3px, rgb(0 0 0 / 0.5) 3px 4px);
+}
+
+.crt-readout {
+  animation: crt-readout 260ms steps(6) both;
+}
+
+/* Power-on: horizontal phosphor flash → vertical expansion → picture settles (~380 ms) */
+.crt-boot {
+  transform-origin: 50% 50%;
+  animation: crt-power-on 380ms cubic-bezier(0.2, 0.7, 0.2, 1) both;
+}
+.crt-boot .holo-rise {
+  animation: holo-rise 320ms 200ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+}
+
+@keyframes crt-power-on {
+  0% {
+    transform: scale(0.02, 0.004);
+    filter: brightness(5);
+  }
+  30% {
+    transform: scale(1, 0.006);
+    filter: brightness(3.5);
+  }
+  70% {
+    transform: scale(1, 1.03);
+    filter: brightness(1.5);
+  }
+  100% {
+    transform: none;
+    filter: none;
+  }
+}
+@keyframes holo-rise {
+  from {
+    opacity: 0;
+    transform: translateY(14px) scaleY(0.6);
+  }
+  to {
+    opacity: 1;
+    transform: none;
+  }
+}
+@keyframes holo-float {
+  0%,
+  100% {
+    translate: 0 0;
+  }
+  50% {
+    translate: 0 -5px;
+  }
+}
+@keyframes holo-shimmer {
+  from {
+    background-position: 0 0, 0 0;
+  }
+  to {
+    background-position: 16px 0, 0 0;
+  }
+}
+@keyframes crt-readout {
+  from {
+    opacity: 0;
+    clip-path: inset(0 0 100% 0);
+  }
+  to {
+    opacity: 1;
+    clip-path: inset(0 0 0 0);
+  }
+}
+@keyframes crt-cursor {
+  50% {
+    opacity: 0;
+  }
+}
+@keyframes crt-afterglow {
+  from {
+    opacity: 1;
+    transform: scale(3, 0.5);
+  }
+  to {
+    opacity: 0.35;
+    transform: scale(1);
+  }
+}
+@keyframes crt-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .crt-boot,
+  .crt-boot .holo-rise,
+  .crt-readout {
+    animation: crt-fade 200ms ease-out both;
+  }
+  .holo-emblem,
+  .holo-beam,
+  .crt-status::after,
+  .crt-afterglow {
+    animation: none;
+  }
+  .holo-emblem,
+  .crt-power {
+    transition: none;
+  }
+}

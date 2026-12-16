@@ -1,126 +1,109 @@
-import { useState } from 'react';
-import { ExternalLink, Github, Power } from 'lucide-react';
+import { useEffect, useState } from 'react';
 import { playSfx } from '@/audio/sfx';
+import { CrtChassis, type CrtPower } from '@/components/boxes/crt/CrtChassis';
+import { CRT_PANEL_ID } from '@/components/boxes/crt/crtIds';
+import { HoloProjector } from '@/components/boxes/crt/HoloProjector';
+import { ProjectInspector } from '@/components/boxes/crt/ProjectInspector';
 import { projects } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 
+/** Matches the `crt-power-on` keyframes in styles/index.css. */
+const BOOT_DURATION_MS = 380;
+
+function wrapIndex(index: number): number {
+  return (index + projects.length) % projects.length;
+}
+
+function isTypingTarget(target: EventTarget | null): boolean {
+  return (
+    target instanceof HTMLElement &&
+    (target.isContentEditable || target.tagName === 'INPUT' || target.tagName === 'TEXTAREA' || target.tagName === 'SELECT')
+  );
+}
+
 /**
- * Box 3: Retro-futuristic 80s/90s CRT computer that projects glowing phosphor holograms of Mario's projects.
+ * Box 3: an 80s putty-plastic terminal. Opening the box (or pressing POWER) warms the tube up,
+ * then a hologram emitter projects one emblem per project; ← / → or a tap switches the readout.
  */
 export function RetroCrtView() {
-  const { t, pick } = useI18n();
-  const [poweredOn, setPoweredOn] = useState(true);
-  const [selectedId, setSelectedId] = useState(projects[0]?.id ?? '');
-  const selected = projects.find((p) => p.id === selectedId) ?? projects[0];
+  const { t } = useI18n();
+  const [power, setPower] = useState<CrtPower>('booting');
+  const [selectedIndex, setSelectedIndex] = useState(0);
+  const selected = projects[selectedIndex];
 
-  const handleTogglePower = () => {
+  // Tube warm-up: every transition into 'booting' (box opened or POWER pressed) settles into 'on'.
+  useEffect(() => {
+    if (power !== 'booting') return;
     playSfx('crtPower');
-    setPoweredOn((prev) => !prev);
+    const timer = window.setTimeout(() => setPower('on'), BOOT_DURATION_MS);
+    return () => window.clearTimeout(timer);
+  }, [power]);
+
+  const select = (index: number) => {
+    playSfx('blip');
+    setSelectedIndex(index);
+  };
+  const step = (direction: 1 | -1) => {
+    playSfx('blip');
+    setSelectedIndex((current) => wrapIndex(current + direction));
+  };
+
+  useEffect(() => {
+    if (power !== 'on') return;
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.altKey || event.ctrlKey || event.metaKey || isTypingTarget(event.target)) return;
+      if (event.key !== 'ArrowLeft' && event.key !== 'ArrowRight') return;
+      event.preventDefault();
+      playSfx('blip');
+      const direction = event.key === 'ArrowRight' ? 1 : -1;
+      setSelectedIndex((current) => wrapIndex(current + direction));
+    };
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
+  }, [power]);
+
+  const togglePower = () => {
+    if (power === 'off') {
+      setPower('booting');
+    } else {
+      playSfx('crtPower');
+      setPower('off');
+    }
   };
 
   return (
-    <div className="space-y-4">
-      <div className="flex flex-wrap items-center justify-between gap-2 border-b border-emerald-500/30 pb-3">
-        <div>
-          <p className="font-pixel text-xs text-emerald-300">{t.hud.boxes.projects}</p>
-          <p className="font-crt text-lg text-emerald-200/80">{t.boxes.projectsSubtitle}</p>
-        </div>
-        <button
-          type="button"
-          onClick={handleTogglePower}
-          className="inline-flex cursor-pointer items-center gap-1.5 rounded border border-emerald-400/50 bg-emerald-400/10 px-3 py-1.5 font-pixel text-[10px] text-emerald-300 transition hover:bg-emerald-400/20"
-        >
-          <Power className="h-3.5 w-3.5" />
-          {t.boxes.projectsPowerOn}
-        </button>
-      </div>
-
-      {!poweredOn ? (
-        <div className="flex h-64 items-center justify-center rounded-lg border border-stone-800 bg-black/80 font-crt text-xl text-stone-500">
-          CRT STANDBY...
+    <CrtChassis power={power} onTogglePower={togglePower}>
+      {power === 'off' ? (
+        <div className="crt-standby grid min-h-[22rem] place-items-center px-6 text-center">
+          <div>
+            <span aria-hidden="true" className="crt-afterglow mx-auto block h-1.5 w-1.5 rounded-full" />
+            <h2 className="mt-6 font-crt text-2xl text-stone-400">{t.crt.standby}</h2>
+            <p className="mt-1 font-crt text-lg text-stone-500">{t.crt.standbyHint}</p>
+          </div>
         </div>
       ) : (
-        <div className="crt-scanlines space-y-5 rounded-lg border border-emerald-500/40 bg-emerald-950/35 p-4">
-          {/* Hologram logo selector */}
-          <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-3">
-            {projects.map((project) => {
-              const active = project.id === selected?.id;
-              return (
-                <button
-                  key={project.id}
-                  type="button"
-                  onClick={() => {
-                    playSfx('blip');
-                    setSelectedId(project.id);
-                  }}
-                  className={`cursor-pointer rounded-md border p-3 text-left transition ${
-                    active
-                      ? 'border-emerald-300 bg-emerald-400/20 shadow-[0_0_20px_rgba(52,211,153,0.22)]'
-                      : 'border-emerald-500/30 bg-stone-950/60 hover:border-emerald-400/60'
-                  }`}
-                >
-                  <span
-                    className="inline-block rounded px-2 py-0.5 font-pixel text-[10px] text-stone-950"
-                    style={{ backgroundColor: project.accentColor }}
-                  >
-                    {project.iconLabel}
-                  </span>
-                  <p className="mt-2 font-pixel text-xs text-emerald-100">{project.name}</p>
-                  <p className="mt-1 line-clamp-2 text-xs text-emerald-200/75">
-                    {pick(project.tagline)}
-                  </p>
-                </button>
-              );
-            })}
+        <div className={power === 'booting' ? 'crt-boot' : undefined}>
+          <div className="flex items-baseline justify-between gap-3 border-b border-phosphor/15 py-2.5 pr-20 pl-4 font-crt sm:pr-24 sm:pl-7">
+            <h2 className="text-2xl leading-none text-phosphor">{t.classic.sections.projects}</h2>
+            <p role="status" className="crt-status whitespace-nowrap text-lg leading-none text-phosphor/70 max-sm:sr-only">
+              {power === 'booting' ? t.crt.statusBooting : t.crt.statusOnline}
+            </p>
           </div>
 
-          {/* Active hologram projection detail */}
           {selected && (
-            <div className="rounded-md border border-emerald-400/35 bg-stone-950/80 p-4">
-              <div className="flex flex-wrap items-start justify-between gap-3">
-                <div>
-                  <h3 className="font-pixel text-sm text-emerald-300">{selected.name}</h3>
-                  <p className="mt-1 text-sm text-stone-200">{pick(selected.description)}</p>
-                </div>
-                <div className="flex gap-2">
-                  {selected.repoUrl && (
-                    <a
-                      href={selected.repoUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded border border-emerald-400/50 px-2.5 py-1 font-mono text-xs text-emerald-300 transition hover:bg-emerald-400/15"
-                    >
-                      <Github className="h-3.5 w-3.5" />
-                      {t.boxes.viewRepo}
-                    </a>
-                  )}
-                  {selected.liveUrl && (
-                    <a
-                      href={selected.liveUrl}
-                      target="_blank"
-                      rel="noreferrer"
-                      className="inline-flex items-center gap-1 rounded border border-sky-400/50 px-2.5 py-1 font-mono text-xs text-sky-300 transition hover:bg-sky-400/15"
-                    >
-                      <ExternalLink className="h-3.5 w-3.5" />
-                      {t.boxes.viewDemo}
-                    </a>
-                  )}
-                </div>
-              </div>
-              <div className="mt-3 flex flex-wrap gap-1.5">
-                {selected.stack.map((tech) => (
-                  <span
-                    key={tech}
-                    className="rounded border border-emerald-500/30 bg-emerald-500/10 px-2 py-0.5 font-mono text-[11px] text-emerald-200"
-                  >
-                    {tech}
-                  </span>
-                ))}
-              </div>
-            </div>
+            <>
+              <HoloProjector
+                projects={projects}
+                selectedIndex={selectedIndex}
+                panelId={CRT_PANEL_ID}
+                onSelect={select}
+                onStep={step}
+              />
+              <ProjectInspector project={selected} panelId={CRT_PANEL_ID} />
+            </>
           )}
         </div>
       )}
-    </div>
+    </CrtChassis>
   );
 }

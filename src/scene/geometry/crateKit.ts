@@ -44,6 +44,27 @@ function frameBoxes(): VoxelBox[] {
   return boxes.map((box) => ({ ...box, tint: box.tint ?? '#ffffff' }));
 }
 
+/** Height of the hologram beam rising from the Projects crate (scaled 0 → 1 while it opens). */
+export const BEAM_HEIGHT = 1.7;
+
+/**
+ * Open cone whose vertex colours fade from white at the base to black at the tip: with additive
+ * blending black adds nothing, so the beam dissolves upward without any texture.
+ * Its origin sits at the base so scaling Y grows the beam out of the crate.
+ */
+function createBeamGeometry(): THREE.BufferGeometry {
+  const beam = new THREE.CylinderGeometry(0.46, 0.2, BEAM_HEIGHT, 14, 4, true);
+  beam.translate(0, BEAM_HEIGHT / 2, 0);
+  const positions = beam.getAttribute('position');
+  const colors = new Float32Array(positions.count * 3);
+  for (let i = 0; i < positions.count; i++) {
+    const fade = (1 - positions.getY(i) / BEAM_HEIGHT) ** 1.6;
+    colors.fill(fade, i * 3, i * 3 + 3);
+  }
+  beam.setAttribute('color', new THREE.BufferAttribute(colors, 3));
+  return beam;
+}
+
 export interface CrateKit {
   body: THREE.BufferGeometry;
   frame: THREE.BufferGeometry;
@@ -52,8 +73,11 @@ export interface CrateKit {
   glow: THREE.BufferGeometry;
   led: THREE.BufferGeometry;
   sticker: THREE.BufferGeometry;
+  beam: THREE.BufferGeometry;
   frameMaterial: THREE.MeshStandardMaterial;
   lidMaterial: THREE.MeshStandardMaterial;
+  /** Only the Projects crate owns a beam, so it may drive this material's opacity directly. */
+  beamMaterial: THREE.MeshBasicMaterial;
   dispose: () => void;
 }
 
@@ -94,7 +118,20 @@ export function createCrateKit(textures: AtticTextures): CrateKit {
   });
   const lidMaterial = new THREE.MeshStandardMaterial({ map: textures.crate, roughness: 0.85 });
 
-  const geometries = [body, frame, lid, emblemPlate, glow, led, sticker];
+  const beam = createBeamGeometry();
+  const beamMaterial = new THREE.MeshBasicMaterial({
+    color: '#5eead4',
+    vertexColors: true,
+    transparent: true,
+    opacity: 0,
+    blending: THREE.AdditiveBlending,
+    depthWrite: false,
+    side: THREE.DoubleSide,
+    toneMapped: false,
+    fog: false,
+  });
+
+  const geometries = [body, frame, lid, emblemPlate, glow, led, sticker, beam];
   return {
     body,
     frame,
@@ -103,12 +140,15 @@ export function createCrateKit(textures: AtticTextures): CrateKit {
     glow,
     led,
     sticker,
+    beam,
     frameMaterial,
     lidMaterial,
+    beamMaterial,
     dispose: () => {
       for (const geometry of geometries) geometry.dispose();
       frameMaterial.dispose();
       lidMaterial.dispose();
+      beamMaterial.dispose();
     },
   };
 }
