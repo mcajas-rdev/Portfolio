@@ -1,9 +1,12 @@
-import { useRef } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect, useRef } from 'react';
+import { useFrame, useThree } from '@react-three/fiber';
 import { Html } from '@react-three/drei';
 import * as THREE from 'three';
 import { playSfx } from '@/audio/sfx';
 import { useI18n } from '@/i18n/useI18n';
+import { LID_PIVOT, type CrateKit } from '@/scene/geometry/crateKit';
+import type { AtticTextures } from '@/scene/textures/pixelTextures';
+import { stepSpring, type SpringState } from '@/scene/utils/spring';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 import type { BoxId } from '@/types/portfolio';
 
@@ -11,96 +14,187 @@ interface AtticBoxProps {
   id: BoxId;
   position: [number, number, number];
   accentColor: string;
+  kit: CrateKit;
+  textures: AtticTextures;
 }
 
+const LID_SPRING = { stiffness: 210, damping: 13 };
+const SCALE_SPRING = { stiffness: 260, damping: 14 };
+const LID_OPEN_ANGLE = -1.95;
+const LID_PEEK_ANGLE = -0.2;
+/** While highlighted, the lid periodically hops as if something inside wanted out. */
+const HOP_INTERVAL = 1.6;
+const HOP_IMPULSE = -2.4;
+const LID_SLAM_RESTITUTION = 0.3;
+const HIGHLIGHT_SCALE = 1.05;
+const GLOW_LAMBDA = 8;
+
 /**
- * Interactive 3D voxel-style wooden crate with animated hinged lid.
- * Will be upgraded with Blockbench/MagicaVoxel pixel-textured .glb models.
+ * Interactive voxel crate: textured wooden body, darker timber edges with iron hinges,
+ * a spring-hinged lid that peeks/bounces on hover or proximity, a themed front emblem
+ * and a soft additive glow from inside. Projects adds a blinking LED, Hobbies a pixel star sticker.
  */
-export function AtticBox({ id, position, accentColor }: AtticBoxProps) {
-  const lidPivotRef = useRef<THREE.Group>(null);
-  const crateRef = useRef<THREE.Group>(null);
+export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxProps) {
   const { t } = useI18n();
+  const invalidate = useThree((state) => state.invalidate);
+
+  const crateRef = useRef<THREE.Group>(null);
+  const lidPivotRef = useRef<THREE.Group>(null);
+  const bodyMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
+  const emblemMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
+  const glowRef = useRef<THREE.Mesh>(null);
+  const glowMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
+  const ledMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
+
+  const lid = useRef<SpringState>({ value: 0, velocity: 0 });
+  const scale = useRef<SpringState>({ value: 1, velocity: 0 });
+  const glowLevel = useRef(0);
+  const hopTimer = useRef(0);
 
   const activeBox = usePortfolioStore((s) => s.activeBox);
   const hoveredBox = usePortfolioStore((s) => s.hoveredBox);
   const nearbyBox = usePortfolioStore((s) => s.nearbyBox);
   const lightOn = usePortfolioStore((s) => s.lightOn);
-
-  const isOpen = activeBox === id;
   const isHighlighted = hoveredBox === id || nearbyBox === id;
 
-  useFrame((_, delta) => {
-    const dt = Math.min(delta, 0.05);
-    if (lidPivotRef.current) {
-      const targetAngle = isOpen ? -Math.PI * 0.65 : isHighlighted ? -0.14 : 0;
-      lidPivotRef.current.rotation.x = THREE.MathUtils.lerp(
-        lidPivotRef.current.rotation.x,
-        targetAngle,
-        dt * 9,
-      );
+  useEffect(() => {
+    return () => {
+      document.body.style.cursor = 'auto';
+    };
+  }, []);
+
+  useFrame((state, delta) => {
+    const store = usePortfolioStore.getState();
+    const isOpen = store.activeBox === id;
+    const highlighted =
+      !isOpen && store.lightOn && (store.hoveredBox === id || store.nearbyBox === id);
+    const dt = Math.min(delta, 0.1);
+
+    // Lid: spring toward open / peek / closed, with periodic hops while highlighted
+    if (highlighted) {
+      hopTimer.current += dt;
+      if (hopTimer.current > HOP_INTERVAL) {
+        hopTimer.current = 0;
+        lid.current.velocity += HOP_IMPULSE;
+      }
+    } else {
+      hopTimer.current = 0;
     }
-    if (crateRef.current) {
-      const targetScale = isHighlighted && !isOpen ? 1.04 : 1;
-      const next = THREE.MathUtils.lerp(crateRef.current.scale.y, targetScale, dt * 10);
-      crateRef.current.scale.set(next, next, next);
+    const lidTarget = isOpen ? LID_OPEN_ANGLE : highlighted ? LID_PEEK_ANGLE : 0;
+    let lidMoving = stepSpring(lid.current, lidTarget, LID_SPRING, dt);
+    if (lid.current.value > 0) {
+      // The lid cannot sink into the crate: it slams shut and bounces back a little
+      lid.current.value = 0;
+      lid.current.velocity = -Math.abs(lid.current.velocity) * LID_SLAM_RESTITUTION;
+      lidMoving = Math.abs(lid.current.velocity) > 1e-3;
     }
+    if (lidPivotRef.current) lidPivotRef.current.rotation.x = lid.current.value;
+
+    const scaleMoving = stepSpring(scale.current, highlighted ? HIGHLIGHT_SCALE : 1, SCALE_SPRING, dt);
+    crateRef.current?.scale.setScalar(scale.current.value);
+
+    // Inner glow + emissive accents
+    const glowTarget = isOpen ? 1 : highlighted ? 0.75 : 0;
+    glowLevel.current = THREE.MathUtils.damp(glowLevel.current, glowTarget, GLOW_LAMBDA, dt);
+    const glowMoving = Math.abs(glowLevel.current - glowTarget) > 0.002;
+    if (!glowMoving) glowLevel.current = glowTarget;
+
+    if (bodyMaterialRef.current) bodyMaterialRef.current.emissiveIntensity = 0.16 * glowLevel.current;
+    if (emblemMaterialRef.current) emblemMaterialRef.current.emissiveIntensity = 0.5 * glowLevel.current;
+    if (glowMaterialRef.current) glowMaterialRef.current.opacity = glowLevel.current;
+    if (glowRef.current) glowRef.current.visible = glowLevel.current > 0.01;
+
+    if (ledMaterialRef.current) {
+      const blinkOn = Math.floor(state.clock.elapsedTime * 2.2) % 2 === 0;
+      ledMaterialRef.current.emissiveIntensity = blinkOn ? 3 : 0.35;
+    }
+
+    // Keep animating under frameloop="demand" (box open) until every spring settles
+    if (lidMoving || scaleMoving || glowMoving) invalidate();
   });
 
   const handleSelect = () => {
-    const state = usePortfolioStore.getState();
-    if (!state.lightOn) return;
+    const store = usePortfolioStore.getState();
+    if (!store.lightOn) return;
     playSfx('blip');
-    state.requestWalkToBox(id);
+    store.requestWalkToBox(id);
   };
 
   return (
     <group
       ref={crateRef}
       position={position}
-      onClick={(e) => {
-        e.stopPropagation();
+      onClick={(event) => {
+        event.stopPropagation();
         handleSelect();
       }}
-      onPointerOver={(e) => {
-        e.stopPropagation();
+      onPointerOver={(event) => {
+        event.stopPropagation();
         document.body.style.cursor = 'pointer';
         usePortfolioStore.getState().setHoveredBox(id);
       }}
       onPointerOut={() => {
         document.body.style.cursor = 'auto';
-        const state = usePortfolioStore.getState();
-        if (state.hoveredBox === id) state.setHoveredBox(null);
+        const store = usePortfolioStore.getState();
+        if (store.hoveredBox === id) store.setHoveredBox(null);
       }}
     >
-      {/* Crate body */}
-      <mesh position={[0, 0.55, 0]} castShadow receiveShadow>
-        <boxGeometry args={[1.25, 1.1, 1.25]} />
+      <mesh geometry={kit.body} castShadow receiveShadow>
         <meshStandardMaterial
-          color="#8b5a2b"
+          ref={bodyMaterialRef}
+          map={textures.crate}
           roughness={0.85}
-          emissive={isHighlighted ? accentColor : '#000000'}
-          emissiveIntensity={isHighlighted ? 0.18 : 0}
+          emissive={accentColor}
+          emissiveIntensity={0}
         />
       </mesh>
 
-      {/* Voxel corner wooden frame accent */}
-      <mesh position={[0, 0.55, 0.635]} castShadow>
-        <boxGeometry args={[0.92, 0.42, 0.04]} />
-        <meshStandardMaterial color={accentColor} roughness={0.6} />
+      <mesh geometry={kit.frame} material={kit.frameMaterial} castShadow receiveShadow />
+
+      <mesh geometry={kit.emblemPlate}>
+        <meshStandardMaterial
+          ref={emblemMaterialRef}
+          map={textures.emblems[id]}
+          emissive="#ffffff"
+          emissiveMap={textures.emblems[id]}
+          emissiveIntensity={0}
+          roughness={0.6}
+        />
       </mesh>
 
-      {/* Hinged voxel lid */}
-      <group ref={lidPivotRef} position={[0, 1.1, -0.625]}>
-        <mesh position={[0, 0.08, 0.625]} castShadow receiveShadow>
-          <boxGeometry args={[1.32, 0.16, 1.32]} />
-          <meshStandardMaterial color="#a46a33" roughness={0.8} />
+      <mesh ref={glowRef} geometry={kit.glow} visible={false}>
+        <meshBasicMaterial
+          ref={glowMaterialRef}
+          map={textures.glow}
+          color={accentColor}
+          transparent
+          opacity={0}
+          blending={THREE.AdditiveBlending}
+          depthWrite={false}
+          toneMapped={false}
+          fog={false}
+        />
+      </mesh>
+
+      {id === 'projects' && (
+        <mesh geometry={kit.led}>
+          <meshStandardMaterial ref={ledMaterialRef} color="#064e3b" emissive="#34d399" emissiveIntensity={3} />
         </mesh>
+      )}
+
+      {/* Hinged voxel lid */}
+      <group ref={lidPivotRef} position={LID_PIVOT}>
+        <mesh geometry={kit.lid} material={kit.lidMaterial} castShadow receiveShadow />
+        {id === 'hobbies' && (
+          <mesh geometry={kit.sticker}>
+            <meshStandardMaterial map={textures.star} alphaTest={0.5} roughness={0.7} />
+          </mesh>
+        )}
       </group>
 
       {/* Floating retro label when attic light is on */}
       {lightOn && !activeBox && (
-        <Html position={[0, 1.75, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
+        <Html position={[0, 1.85, 0]} center distanceFactor={11} zIndexRange={[10, 0]}>
           <button
             type="button"
             onClick={handleSelect}

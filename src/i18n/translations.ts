@@ -30,6 +30,9 @@ export interface UiDictionary {
     backToAttic: string;
     sections: Record<BoxId, string>;
   };
+  scene: {
+    pullCord: string;
+  };
 }
 
 export const translations: Record<Locale, UiDictionary> = {
@@ -73,6 +76,9 @@ export const translations: Record<Locale, UiDictionary> = {
         hobbies: 'Hobbies y Lado Personal',
       },
     },
+    scene: {
+      pullCord: 'Tirar de la cuerda',
+    },
   },
   en: {
     hud: {
@@ -113,6 +119,9 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: 'Projects',
         hobbies: 'Hobbies & Personal Side',
       },
+    },
+    scene: {
+      pullCord: 'Pull the cord',
     },
   },
 };

@@ -24,7 +24,7 @@ export const ATTIC_BOUNDS: RoomBounds = {
 
 export const ATTIC_BOX_LAYOUT: Array<Aabb2D & { labelKey: BoxId; color: string }> = [
   { id: 'education', labelKey: 'education', x: -3.2, z: -1.7, halfW: 0.72, halfD: 0.72, color: '#d97706' },
-  { id: 'experience', labelKey: 'experience', x: 3.2, z: -1.7, halfW: 0.72, halfD: 0.72, color: '#b45309' },
+  { id: 'experience', labelKey: 'experience', x: 3.2, z: -1.7, halfW: 0.72, halfD: 0.72, color: '#c2703d' },
   { id: 'projects', labelKey: 'projects', x: -2.9, z: 1.8, halfW: 0.78, halfD: 0.78, color: '#10b981' },
   { id: 'hobbies', labelKey: 'hobbies', x: 2.9, z: 1.8, halfW: 0.75, halfD: 0.75, color: '#e11d48' },
 ];
