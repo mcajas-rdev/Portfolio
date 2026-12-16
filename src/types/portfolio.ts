@@ -45,6 +45,9 @@ export interface ExperienceItem {
   stack: string[];
 }
 
+/** Pixel-art hologram drawn for a project inside the Box 3 CRT. */
+export type ProjectEmblem = 'crate' | 'window' | 'flask';
+
 export interface ProjectItem {
   id: string;
   name: string;
@@ -55,6 +58,8 @@ export interface ProjectItem {
   repoUrl?: string;
   liveUrl?: string;
   iconLabel: string;
+  /** Optional hologram artwork; the CRT falls back to `iconLabel` when absent. */
+  emblem?: ProjectEmblem;
 }
 
 export interface HobbyItem {

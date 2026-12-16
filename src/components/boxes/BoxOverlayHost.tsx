@@ -12,6 +12,8 @@ export function BoxOverlayHost() {
   const closeBox = usePortfolioStore((s) => s.closeBox);
 
   const isPaperTheme = activeBox === 'education' || activeBox === 'experience';
+  // Box 3 brings its own CRT casing as the frame, so the host drops its border, fill and padding.
+  const isCrt = activeBox === 'projects';
 
   return (
     <AnimatePresence>
@@ -31,22 +33,26 @@ export function BoxOverlayHost() {
             exit={{ opacity: 0, y: 16, scale: 0.97 }}
             transition={{ type: 'spring', stiffness: 320, damping: 28 }}
             onClick={(e) => e.stopPropagation()}
-            className={`relative max-h-[82vh] w-full max-w-3xl overflow-y-auto rounded-xl border-2 p-5 shadow-2xl sm:p-6 ${
-              isPaperTheme
-                ? 'border-amber-900/40 bg-[#faf4e8] text-stone-900'
-                : activeBox === 'projects'
-                  ? 'border-emerald-500/60 bg-stone-950 text-stone-100'
-                  : 'border-rose-500/50 bg-stone-950 text-stone-100'
+            className={`relative max-h-[82vh] w-full overflow-y-auto ${
+              isCrt
+                ? 'max-w-4xl rounded-[22px] text-stone-100 sm:rounded-[28px]'
+                : `max-w-3xl rounded-xl border-2 p-5 shadow-2xl sm:p-6 ${
+                    isPaperTheme
+                      ? 'border-amber-900/40 bg-[#faf4e8] text-stone-900'
+                      : 'border-rose-500/50 bg-stone-950 text-stone-100'
+                  }`
             }`}
           >
             <button
               type="button"
               onClick={closeBox}
               aria-label={t.boxes.close}
-              className={`absolute right-4 top-4 inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 font-mono text-xs transition ${
-                isPaperTheme
-                  ? 'border-amber-900/30 text-stone-700 hover:bg-amber-900/10'
-                  : 'border-stone-700 text-stone-300 hover:bg-stone-800'
+              className={`absolute z-10 inline-flex cursor-pointer items-center gap-1 rounded border px-2 py-1 font-mono text-xs transition ${
+                isCrt
+                  ? 'right-5 top-5 border-black/40 bg-stone-950/85 text-stone-100 shadow-md hover:bg-stone-800 sm:right-8 sm:top-8'
+                  : isPaperTheme
+                    ? 'right-4 top-4 border-amber-900/30 text-stone-700 hover:bg-amber-900/10'
+                    : 'right-4 top-4 border-stone-700 text-stone-300 hover:bg-stone-800'
               }`}
             >
               <X className="h-3.5 w-3.5" />

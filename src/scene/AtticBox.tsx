@@ -28,6 +28,9 @@ const HOP_IMPULSE = -2.4;
 const LID_SLAM_RESTITUTION = 0.3;
 const HIGHLIGHT_SCALE = 1.05;
 const GLOW_LAMBDA = 8;
+/** The hologram beam trails the lid slightly, so it reads as projected out of the open crate. */
+const BEAM_LAMBDA = 5;
+const BEAM_OPACITY = 0.8;
 
 /**
  * Interactive voxel crate: textured wooden body, darker timber edges with iron hinges,
@@ -45,10 +48,12 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
   const glowRef = useRef<THREE.Mesh>(null);
   const glowMaterialRef = useRef<THREE.MeshBasicMaterial>(null);
   const ledMaterialRef = useRef<THREE.MeshStandardMaterial>(null);
+  const beamRef = useRef<THREE.Mesh>(null);
 
   const lid = useRef<SpringState>({ value: 0, velocity: 0 });
   const scale = useRef<SpringState>({ value: 1, velocity: 0 });
   const glowLevel = useRef(0);
+  const beamLevel = useRef(0);
   const hopTimer = useRef(0);
 
   const activeBox = usePortfolioStore((s) => s.activeBox);
@@ -109,13 +114,26 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
     if (glowMaterialRef.current) glowMaterialRef.current.opacity = glowLevel.current;
     if (glowRef.current) glowRef.current.visible = glowLevel.current > 0.01;
 
+    // Projects only: a hologram beam rises out of the crate while it opens / stays open
+    let beamMoving = false;
+    const beam = beamRef.current;
+    if (beam) {
+      const beamTarget = isOpen ? 1 : 0;
+      beamLevel.current = THREE.MathUtils.damp(beamLevel.current, beamTarget, BEAM_LAMBDA, dt);
+      beamMoving = Math.abs(beamLevel.current - beamTarget) > 0.002;
+      if (!beamMoving) beamLevel.current = beamTarget;
+      beam.visible = beamLevel.current > 0.01;
+      beam.scale.y = Math.max(beamLevel.current, 0.001);
+      kit.beamMaterial.opacity = BEAM_OPACITY * beamLevel.current;
+    }
+
     if (ledMaterialRef.current) {
       const blinkOn = Math.floor(state.clock.elapsedTime * 2.2) % 2 === 0;
       ledMaterialRef.current.emissiveIntensity = blinkOn ? 3 : 0.35;
     }
 
     // Keep animating under frameloop="demand" (box open) until every spring settles
-    if (lidMoving || scaleMoving || glowMoving) invalidate();
+    if (lidMoving || scaleMoving || glowMoving || beamMoving) invalidate();
   });
 
   const handleSelect = () => {
@@ -182,9 +200,21 @@ export function AtticBox({ id, position, accentColor, kit, textures }: AtticBoxP
       </mesh>
 
       {id === 'projects' && (
-        <mesh geometry={kit.led}>
-          <meshStandardMaterial ref={ledMaterialRef} color="#064e3b" emissive="#34d399" emissiveIntensity={3} />
-        </mesh>
+        <>
+          <mesh geometry={kit.led}>
+            <meshStandardMaterial ref={ledMaterialRef} color="#064e3b" emissive="#34d399" emissiveIntensity={3} />
+          </mesh>
+          {/* Shared kit geometry/material: disposed with the kit, never by this mesh */}
+          <mesh
+            ref={beamRef}
+            geometry={kit.beam}
+            material={kit.beamMaterial}
+            position={[0, 1.08, 0]}
+            visible={false}
+            renderOrder={1}
+            raycast={() => undefined}
+          />
+        </>
       )}
 
       {/* Hinged voxel lid */}

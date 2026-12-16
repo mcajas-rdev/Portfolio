@@ -20,8 +20,6 @@ export interface UiDictionary {
     interactPrompt: string;
     educationSubtitle: string;
     experienceSubtitle: string;
-    projectsSubtitle: string;
-    projectsPowerOn: string;
     hobbiesSubtitle: string;
     viewRepo: string;
     viewDemo: string;
@@ -32,6 +30,25 @@ export interface UiDictionary {
   };
   scene: {
     pullCord: string;
+  };
+  crt: {
+    model: string;
+    powerLabel: string;
+    powerOn: string;
+    powerOff: string;
+    statusBooting: string;
+    statusOnline: string;
+    standby: string;
+    standbyHint: string;
+    hologramsLabel: string;
+    keyboardHint: string;
+    previous: string;
+    next: string;
+    /** Uses `{current}` and `{total}` placeholders. */
+    position: string;
+    stackLabel: string;
+    openRepo: string;
+    openDemo: string;
   };
 }
 
@@ -61,8 +78,6 @@ export const translations: Record<Locale, UiDictionary> = {
       interactPrompt: '[E] Abrir',
       educationSubtitle: 'Formación académica y certificaciones',
       experienceSubtitle: 'Trayectoria profesional en ingeniería de software',
-      projectsSubtitle: 'Terminal CRT Retro-Futurista · Selecciona un holograma',
-      projectsPowerOn: 'Encender CRT',
       hobbiesSubtitle: 'Inventario personal · Selecciona un objeto para inspeccionarlo',
       viewRepo: 'Código',
       viewDemo: 'Demo',
@@ -78,6 +93,24 @@ export const translations: Record<Locale, UiDictionary> = {
     },
     scene: {
       pullCord: 'Tirar de la cuerda',
+    },
+    crt: {
+      model: 'MC-84 Holo-Term',
+      powerLabel: 'Power',
+      powerOn: 'Encender el terminal',
+      powerOff: 'Apagar el terminal',
+      statusBooting: 'Calentando el tubo…',
+      statusOnline: 'Proyección activa',
+      standby: 'Terminal en reposo',
+      standbyHint: 'Pulsa Power para proyectar los proyectos',
+      hologramsLabel: 'Proyectos en holograma',
+      keyboardHint: 'Usa ← → para cambiar de proyecto',
+      previous: 'Proyecto anterior',
+      next: 'Proyecto siguiente',
+      position: 'Proyecto {current} de {total}',
+      stackLabel: 'Stack técnico',
+      openRepo: 'Código en GitHub',
+      openDemo: 'Demo en vivo',
     },
   },
   en: {
@@ -105,8 +138,6 @@ export const translations: Record<Locale, UiDictionary> = {
       interactPrompt: '[E] Open',
       educationSubtitle: 'Academic background & certifications',
       experienceSubtitle: 'Software engineering career timeline',
-      projectsSubtitle: 'Retro-Futuristic CRT Terminal · Pick a hologram',
-      projectsPowerOn: 'Power on CRT',
       hobbiesSubtitle: 'Personal inventory · Select an item to inspect',
       viewRepo: 'Code',
       viewDemo: 'Live Demo',
@@ -122,6 +153,24 @@ export const translations: Record<Locale, UiDictionary> = {
     },
     scene: {
       pullCord: 'Pull the cord',
+    },
+    crt: {
+      model: 'MC-84 Holo-Term',
+      powerLabel: 'Power',
+      powerOn: 'Power on the terminal',
+      powerOff: 'Power off the terminal',
+      statusBooting: 'Warming up the tube…',
+      statusOnline: 'Projection live',
+      standby: 'Terminal on standby',
+      standbyHint: 'Press Power to project the work',
+      hologramsLabel: 'Project holograms',
+      keyboardHint: 'Use ← → to switch project',
+      previous: 'Previous project',
+      next: 'Next project',
+      position: 'Project {current} of {total}',
+      stackLabel: 'Tech stack',
+      openRepo: 'Code on GitHub',
+      openDemo: 'Live demo',
     },
   },
 };

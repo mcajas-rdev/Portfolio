@@ -17,6 +17,7 @@ export const projects: ProjectItem[] = [
     accentColor: '#34d399',
     repoUrl: 'https://github.com/mcajas/portfolio',
     iconLabel: 'DEV',
+    emblem: 'crate',
   },
   {
     id: 'project-slot-2',
@@ -33,6 +34,7 @@ export const projects: ProjectItem[] = [
     accentColor: '#38bdf8',
     repoUrl: 'https://github.com/mcajas',
     iconLabel: 'APP',
+    emblem: 'window',
   },
   {
     id: 'project-slot-3',
@@ -49,5 +51,6 @@ export const projects: ProjectItem[] = [
     accentColor: '#f59e0b',
     repoUrl: 'https://github.com/mcajas',
     iconLabel: 'LAB',
+    emblem: 'flask',
   },
 ];
