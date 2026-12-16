@@ -7,6 +7,7 @@ export interface UiDictionary {
     soundOn: string;
     soundOff: string;
     lightToggle: string;
+    lightLocked: string;
     downloadCv: string;
     boxes: Record<BoxId, string>;
   };
@@ -32,6 +33,21 @@ export interface UiDictionary {
   classic: {
     backToAttic: string;
     sections: Record<BoxId, string>;
+    indexLabel: string;
+    contactLabel: string;
+    contactTitle: string;
+    footerNote: string;
+  };
+  papers: {
+    stamp: string;
+    downloadCv: string;
+    cvHint: string;
+  };
+  fallback: {
+    title: string;
+    unsupported: string;
+    crashed: string;
+    dismiss: string;
   };
   scene: {
     pullCord: string;
@@ -83,6 +99,7 @@ export const translations: Record<Locale, UiDictionary> = {
       soundOn: 'Sonido ON',
       soundOff: 'Sonido OFF',
       lightToggle: 'Luz del desván',
+      lightLocked: 'Luz del desván (disponible al terminar la intro)',
       downloadCv: 'CV (PDF)',
       boxes: {
         education: '1. Estudios',
@@ -118,6 +135,21 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: 'Proyectos',
         hobbies: 'Hobbies y Lado Personal',
       },
+      indexLabel: 'Índice',
+      contactLabel: 'Contacto directo',
+      contactTitle: 'Hablemos',
+      footerNote: 'Mismo contenido que el Desván 3D, sin descargar ni un byte de 3D.',
+    },
+    papers: {
+      stamp: 'Archivo',
+      downloadCv: 'Descargar CV (PDF)',
+      cvHint: 'La versión completa, lista para imprimir.',
+    },
+    fallback: {
+      title: 'Vista clásica activada.',
+      unsupported: 'Este dispositivo no tiene WebGL disponible, así que el desván 3D no puede mostrarse. Todo el contenido está aquí.',
+      crashed: 'El desván 3D ha fallado al cargar en este navegador. Te mostramos la misma información en la vista clásica.',
+      dismiss: 'Cerrar aviso',
     },
     scene: {
       pullCord: 'Tirar de la cuerda',
@@ -164,6 +196,7 @@ export const translations: Record<Locale, UiDictionary> = {
       soundOn: 'Sound ON',
       soundOff: 'Sound OFF',
       lightToggle: 'Attic light',
+      lightLocked: 'Attic light (available after the intro)',
       downloadCv: 'Resume (PDF)',
       boxes: {
         education: '1. Education',
@@ -199,6 +232,21 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: 'Projects',
         hobbies: 'Hobbies & Personal Side',
       },
+      indexLabel: 'Index',
+      contactLabel: 'Direct contact',
+      contactTitle: "Let's talk",
+      footerNote: 'Same content as the 3D Attic, without downloading a single byte of 3D.',
+    },
+    papers: {
+      stamp: 'File',
+      downloadCv: 'Download CV (PDF)',
+      cvHint: 'The full version, ready to print.',
+    },
+    fallback: {
+      title: 'Classic view enabled.',
+      unsupported: "This device has no WebGL available, so the 3D attic can't be shown. All the content is right here.",
+      crashed: 'The 3D attic failed to load in this browser. Here is the same information in the classic view.',
+      dismiss: 'Dismiss notice',
     },
     scene: {
       pullCord: 'Pull the cord',

@@ -13,6 +13,8 @@ export function RetroHud() {
   const activeBox = usePortfolioStore((s) => s.activeBox);
   const soundEnabled = usePortfolioStore((s) => s.soundEnabled);
   const lightOn = usePortfolioStore((s) => s.lightOn);
+  // The intro tugs the cord itself: the HUD switch stays locked until the attic is ready
+  const introReady = usePortfolioStore((s) => s.introPhase === 'ready');
   const toggleMode = usePortfolioStore((s) => s.toggleMode);
   const toggleSound = usePortfolioStore((s) => s.toggleSound);
   const toggleLight = usePortfolioStore((s) => s.toggleLight);
@@ -116,12 +118,13 @@ export function RetroHud() {
                   toggleLight();
                   playSfx('lightSwitch');
                 }}
-                title={t.hud.lightToggle}
-                aria-label={t.hud.lightToggle}
-                className={`cursor-pointer rounded border p-1.5 transition ${
+                disabled={!introReady}
+                title={introReady ? t.hud.lightToggle : t.hud.lightLocked}
+                aria-label={introReady ? t.hud.lightToggle : t.hud.lightLocked}
+                className={`rounded border p-1.5 transition enabled:cursor-pointer disabled:cursor-not-allowed disabled:opacity-40 ${
                   lightOn
                     ? 'border-amber-400/60 bg-amber-400/15 text-amber-300'
-                    : 'border-stone-800 text-stone-400 hover:text-white'
+                    : 'border-stone-800 text-stone-400 enabled:hover:text-white'
                 }`}
               >
                 <Lightbulb className="h-3.5 w-3.5" />

@@ -1,8 +1,11 @@
 import { create } from 'zustand';
-import type { BoxId, IntroPhase, Locale, PortfolioMode } from '@/types/portfolio';
+import type { BoxId, ClassicFallbackReason, IntroPhase, Locale, PortfolioMode } from '@/types/portfolio';
+import { isWebGLAvailable } from '@/utils/webgl';
 
 export interface PortfolioState {
   mode: PortfolioMode;
+  /** Why the 3D attic was replaced by Classic Mode automatically (drives a dismissible notice). */
+  classicFallback: ClassicFallbackReason | null;
   locale: Locale;
   introPhase: IntroPhase;
   lightOn: boolean;
@@ -16,8 +19,12 @@ export interface PortfolioState {
   nearbyBox: BoxId | null;
   walkTargetBox: BoxId | null;
 
+  /** Switching to 'game' is ignored (with a notice) when the device has no WebGL. */
   setMode: (mode: PortfolioMode) => void;
   toggleMode: () => void;
+  /** Leaves the 3D attic for Classic Mode after a WebGL failure and records why. */
+  activateClassicFallback: (reason: ClassicFallbackReason) => void;
+  dismissClassicFallback: () => void;
   setLocale: (locale: Locale) => void;
   toggleLocale: () => void;
   /** Entry screen → first-person climb (bulb still off). */
@@ -56,16 +63,28 @@ function getInitialLocale(): Locale {
   return navigator.language.toLowerCase().startsWith('es') ? 'es' : 'en';
 }
 
-function getInitialMode(): PortfolioMode {
-  if (typeof window === 'undefined') return 'game';
+/** Explicit choices first, so Classic-only visits never even create a WebGL probe context. */
+function getInitialMode(): Pick<PortfolioState, 'mode' | 'classicFallback'> {
+  if (typeof window === 'undefined') return { mode: 'game', classicFallback: null };
   const params = new URLSearchParams(window.location.search);
-  if (params.get('mode') === 'classic') return 'classic';
-  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return 'classic';
-  return 'game';
+  if (params.get('mode') === 'classic') return { mode: 'classic', classicFallback: null };
+  if (window.matchMedia('(prefers-reduced-motion: reduce)').matches) return { mode: 'classic', classicFallback: null };
+  if (!isWebGLAvailable()) return { mode: 'classic', classicFallback: 'unsupported' };
+  return { mode: 'game', classicFallback: null };
+}
+
+/** Leaving the attic always cancels any open box, choreography or pending walk. */
+const CLEAR_BOXES = { activeBox: null, openingBox: null, walkTargetBox: null } as const;
+
+function resolveMode(requested: PortfolioMode): Pick<PortfolioState, 'mode'> & Partial<PortfolioState> {
+  if (requested === 'game' && !isWebGLAvailable()) {
+    return { mode: 'classic', classicFallback: 'unsupported', ...CLEAR_BOXES };
+  }
+  return { mode: requested, ...CLEAR_BOXES };
 }
 
 export const usePortfolioStore = create<PortfolioState>((set) => ({
-  mode: getInitialMode(),
+  ...getInitialMode(),
   locale: getInitialLocale(),
   introPhase: 'dark',
   lightOn: false,
@@ -77,14 +96,10 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   nearbyBox: null,
   walkTargetBox: null,
 
-  setMode: (mode) => set({ mode, activeBox: null, openingBox: null, walkTargetBox: null }),
-  toggleMode: () =>
-    set((state) => ({
-      mode: state.mode === 'game' ? 'classic' : 'game',
-      activeBox: null,
-      openingBox: null,
-      walkTargetBox: null,
-    })),
+  setMode: (mode) => set(resolveMode(mode)),
+  toggleMode: () => set((state) => resolveMode(state.mode === 'game' ? 'classic' : 'game')),
+  activateClassicFallback: (classicFallback) => set({ mode: 'classic', classicFallback, ...CLEAR_BOXES }),
+  dismissClassicFallback: () => set({ classicFallback: null }),
 
   setLocale: (locale) => {
     if (typeof document !== 'undefined') document.documentElement.lang = locale;

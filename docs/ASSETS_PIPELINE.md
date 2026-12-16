@@ -11,15 +11,43 @@ Guía práctica para crear, exportar y optimizar los gráficos del portfolio man
 - **Paleta oficial extraída del logo:**
   - Sudadera roja con cordones blancos (`#c81e1e`), camiseta gris oscuro (`#374151`), pelo/bigote negro, piel cálida, madera de caja (`#8b5a2b`), letras doradas/ámbar (`#fbbf24`).
 
-### Siguiente paso para el personaje jugable (`public/sprites/`)
-El archivo actual es un `.jpeg` cuadrado con fondo (sin transparencia). Para que el personaje camine y proyecte su silueta exacta en el desván 3D, crea un **spritesheet PNG con fondo transparente** en `public/sprites/mario-sheet.png` (recomendado con **Aseprite** o **Piskel**):
-- **Tamaño sugerido por frame:** `32×32` px o `48×48` px (siempre el mismo tamaño para cada frame).
-- **Filas recomendadas:**
-  1. `idle` (2–4 frames de respiración suave)
-  2. `walk` (4–6 frames caminando lateralmente; el espejo izquierda/derecha lo hace el giro 3D de `PaperPlayer`)
-  3. `jump` (1–2 frames saltando / cayendo)
-  4. `interact` (2–3 frames abriendo caja / levantando el brazo)
-- **Regla clave:** Exportar siempre sin suavizado (`Nearest Neighbor`) y con fondo 100% transparente (`alpha = 0`).
+### Contrato del spritesheet del personaje (`PlayerSheet`)
+
+Hoy el personaje se dibuja **proceduralmente en memoria** (`createProceduralPlayerSheet()` en [`src/scene/textures/playerSprites.ts`](../src/scene/textures/playerSprites.ts)). Cualquier PNG hecho a mano que respete este contrato lo sustituye **sin tocar `PaperPlayer`**:
+
+| Propiedad | Valor exacto (`PLAYER_SHEET_LAYOUT`) |
+| :--- | :--- |
+| Archivo | `public/sprites/mario-sheet.png` (PNG-32, fondo 100% transparente, `alpha = 0`) |
+| Tamaño total | **128 × 128 px** |
+| Rejilla | **4 columnas × 4 filas** de frames de **32 × 32 px** (sin márgenes ni separación) |
+| Orientación | El personaje mira **a la DERECHA** en todos los frames; el giro a la izquierda lo hace el *flip* de papel 3D |
+| Anclaje | Centrado en horizontal y con las zapatillas en la parte baja del frame (en el sheet procedural llegan a `y ≈ 30` de 32) |
+
+| Fila | Animación | Frames usados | FPS | Uso |
+| :---: | :--- | :---: | :---: | :--- |
+| 0 | `idle` | 2 (col. 0–1) | 2 | Respiración en reposo (bucle) |
+| 1 | `walk` | 4 (col. 0–3) | 10 | Caminar (bucle) |
+| 2 | `jump` | 2 (col. 0–1) | manual | Col. 0 = subiendo, col. 1 = cayendo |
+| 3 | `openBox` | 2 (col. 0–1) | manual | Col. 0 = metiendo las manos en la caja, col. 1 = celebrando con el puño en alto |
+
+Las columnas sobrantes de cada fila pueden quedar vacías (transparentes). Exporta siempre con *Nearest Neighbor* (Aseprite / Piskel), sin suavizado ni premultiplicar alpha: la sombra se recorta con `alphaTest = 0.5`, así que los bordes semitransparentes desaparecen.
+
+**Cómo enchufarlo** (único cambio: `createPlayerResources()` en [`src/scene/PaperPlayer.tsx`](../src/scene/PaperPlayer.tsx)):
+
+```ts
+import { useTexture } from '@react-three/drei';
+import { PLAYER_SHEET_LAYOUT, configurePixelSprite, type PlayerSheet } from '@/scene/textures/playerSprites';
+
+const texture = useTexture('/sprites/mario-sheet.png'); // dentro del <Suspense> de la escena
+const sheet: PlayerSheet = useMemo(() => {
+  const own = texture.clone(); // textura propia: setSpriteFrame mueve su offset UV
+  configurePixelSprite(own, PLAYER_SHEET_LAYOUT); // NearestFilter, sin mipmaps, sRGB, repeat 1/4
+  return { texture: own, layout: PLAYER_SHEET_LAYOUT };
+}, [texture]);
+// El MeshDepthMaterial de la sombra recibe el mismo sheet.texture; ambos se liberan con .dispose() al desmontar.
+```
+
+Si el PNG usa otro tamaño de frame u otro número de frames, basta con pasar un `PlayerSheetLayout` propio: `setSpriteFrame()` calcula el offset UV a partir del layout.
 
 ---
 
@@ -33,7 +61,9 @@ Para mantener el estilo bloque/Minecraft + colorido Mario con archivos ultralige
 2. **MagicaVoxel** *(ideal para objetos voxel detallados: pala de pádel, mancuerna, mando retro, marco de foto)*:
    - Exportar a `.obj`/`.ply` → convertir a `.glb` (en Blender o Blockbench) fusionando caras coplanares para minimizar triángulos.
 
-### Lista de modelos `.glb` planificados
+### Lista de modelos `.glb` planificados (opcionales)
+
+> Hoy **no hay ningún `.glb`**: cajas, CRT, trampilla, decoración y papeles son geometría voxel procedural fusionada (`src/scene/geometry/`) y los objetos de la Caja 4 son pixel-art SVG. Esta tabla queda como presupuesto si algún día se sustituyen por modelos hechos a mano.
 | Archivo | Uso | Tamaño objetivo |
 | :--- | :--- | :---: |
 | `public/models/crate-education.glb` | Caja 1 (Estudios, con tapa separada para animar) | `< 15 KB` |

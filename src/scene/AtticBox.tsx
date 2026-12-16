@@ -38,11 +38,30 @@ const STAR_REST_Y = 1.0;
 const STAR_RISE = 1.15;
 const STAR_SPIN_SPEED = 1.6;
 const STAR_BOB = 0.06;
+/** Education / Experience: paper sheets slide up out of the crate and sway gently. */
+const PAPERS_LAMBDA = 5;
+const PAPERS_HIDDEN_Y = 0.42;
+const PAPERS_RISE = 0.62;
+const PAPERS_SWAY = 0.045;
+
+/**
+ * Shared "emerging prop" step (Hobbies star, paper sheets): eases a 0 → 1 level while the crate
+ * opens. Once the overlay is up the prop snaps to its final pose and the caller freezes it, so the
+ * demand frameloop (and the blurred backdrop above it) can rest: 0 WebGL draws while reading.
+ */
+function stepEmerging(level: { current: number }, isOpen: boolean, overlayUp: boolean, lambda: number, dt: number) {
+  const target = isOpen ? 1 : 0;
+  level.current = overlayUp ? target : THREE.MathUtils.damp(level.current, target, lambda, dt);
+  const rising = Math.abs(level.current - target) >= 0.002;
+  if (!rising) level.current = target;
+  return rising;
+}
 
 /**
  * Interactive voxel crate: textured wooden body, darker timber edges with iron hinges,
  * a spring-hinged lid that peeks/bounces on hover or proximity, a themed front emblem
- * and a soft additive glow from inside. Projects adds a blinking LED, Hobbies a pixel star sticker.
+ * and a soft additive glow from inside. While open, Education/Experience push paper sheets out,
+ * Projects projects a hologram beam and Hobbies releases a floating pixel star.
  */
 export function AtticBox({ id, position, accentColor, kit, textures, labelLayer }: AtticBoxProps) {
   const { t } = useI18n();
@@ -64,6 +83,8 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
   const beamLevel = useRef(0);
   const starLevel = useRef(0);
   const starBob = useRef(0);
+  const papersRef = useRef<THREE.Mesh>(null);
+  const papersLevel = useRef(0);
   const hopTimer = useRef(0);
 
   const activeBox = usePortfolioStore((s) => s.activeBox);
@@ -138,25 +159,20 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
       kit.beamMaterial.opacity = BEAM_OPACITY * beamLevel.current;
     }
 
-    // Hobbies only: a pixel star emerges, floats and spins while the crate opens. Once the overlay
-    // is up it snaps to its final height and freezes: a spinning star behind the blurred backdrop
-    // would keep the demand frameloop (and the backdrop blur) re-rendering every frame for nothing.
+    // Emerging props (see stepEmerging): animated while the crate opens/closes, frozen under the overlay
+    const overlayUp = store.activeBox === id;
+    const animated = !overlayUp;
+    const time = state.clock.elapsedTime;
+
+    // Hobbies only: a pixel star rises, floats and spins
     let starMoving = false;
     const star = starRef.current;
     if (star) {
-      const overlayUp = store.activeBox === id;
-      const starTarget = isOpen ? 1 : 0;
-      starLevel.current = overlayUp
-        ? starTarget
-        : THREE.MathUtils.damp(starLevel.current, starTarget, STAR_LAMBDA, dt);
-      const rising = Math.abs(starLevel.current - starTarget) >= 0.002;
-      if (!rising) starLevel.current = starTarget;
+      const rising = stepEmerging(starLevel, isOpen, overlayUp, STAR_LAMBDA, dt);
       const level = starLevel.current;
       star.visible = level > 0.01;
       if (star.visible) {
-        const animated = !overlayUp;
         if (animated) {
-          const time = state.clock.elapsedTime;
           starBob.current = Math.sin(time * 2.1) * STAR_BOB;
           star.rotation.y = time * STAR_SPIN_SPEED;
         }
@@ -166,13 +182,27 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
       }
     }
 
+    // Education / Experience: fanned paper sheets slide up out of the crate
+    let papersMoving = false;
+    const papers = papersRef.current;
+    if (papers) {
+      const rising = stepEmerging(papersLevel, isOpen, overlayUp, PAPERS_LAMBDA, dt);
+      const level = papersLevel.current;
+      papers.visible = level > 0.01;
+      if (papers.visible) {
+        if (animated) papers.rotation.z = Math.sin(time * 1.8) * PAPERS_SWAY * level;
+        papers.position.y = PAPERS_HIDDEN_Y + PAPERS_RISE * level;
+        papersMoving = animated || rising;
+      }
+    }
+
     if (ledMaterialRef.current) {
       const blinkOn = Math.floor(state.clock.elapsedTime * 2.2) % 2 === 0;
       ledMaterialRef.current.emissiveIntensity = blinkOn ? 3 : 0.35;
     }
 
     // Keep animating under frameloop="demand" (box open) until every spring settles
-    if (lidMoving || scaleMoving || glowMoving || beamMoving || starMoving) invalidate();
+    if (lidMoving || scaleMoving || glowMoving || beamMoving || starMoving || papersMoving) invalidate();
   });
 
   const handleSelect = () => {
@@ -254,6 +284,18 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
             raycast={() => undefined}
           />
         </>
+      )}
+
+      {(id === 'education' || id === 'experience') && (
+        // Shared kit geometry/material (disposed with the kit); 1 draw call, only while visible
+        <mesh
+          ref={papersRef}
+          geometry={kit.papers}
+          material={kit.papersMaterial}
+          position={[0, PAPERS_HIDDEN_Y, 0]}
+          visible={false}
+          raycast={() => undefined}
+        />
       )}
 
       {id === 'hobbies' && (
