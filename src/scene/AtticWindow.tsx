@@ -36,7 +36,8 @@ export function AtticWindow({ textures, lightLevel }: AtticWindowProps) {
         />
       </mesh>
 
-      <mesh position={[cx - 0.4, 0.013, -3.05]} rotation={[-Math.PI / 2, 0, 0]}>
+      {/* Light patch lands in the aisle between Experience and Projects, in front of the box row */}
+      <mesh position={[cx, 0.013, -1.45]} rotation={[-Math.PI / 2, 0, 0]}>
         <planeGeometry args={[1.5, 1.3]} />
         <meshBasicMaterial
           ref={patchMaterialRef}
