@@ -1,5 +1,5 @@
 import { FileDown, Github, Globe, Lightbulb, Linkedin, Mail, Volume2, VolumeX } from 'lucide-react';
-import { playSfx, unlockAudio } from '@/audio/sfx';
+import { playSfx, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
 import { profile } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
@@ -136,7 +136,12 @@ export function RetroHud() {
               <button
                 type="button"
                 onClick={() => {
-                  if (!soundEnabled) unlockAudio();
+                  if (!soundEnabled) {
+                    unlockAudio();
+                    // Intro still ahead in the 3D attic: fetch its wood samples now (never in Classic)
+                    const { mode, introPhase } = usePortfolioStore.getState();
+                    if (mode === 'game' && introPhase !== 'ready') preloadIntroAudio();
+                  }
                   toggleSound();
                 }}
                 title={soundEnabled ? t.hud.soundOn : t.hud.soundOff}

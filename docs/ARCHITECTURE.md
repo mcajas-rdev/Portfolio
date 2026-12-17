@@ -25,8 +25,8 @@ App.tsx
 - Cuando se abre una caja (`activeBox !== null`), el `<Canvas>` cambia su `frameloop` a `'demand'`: solo se renderiza mientras algún muelle o prop llama a `invalidate()`. En reposo con el panel abierto se miden **0 draw calls WebGL**.
 
 ### Intro en primera persona ([`src/scene/intro/`](../src/scene/intro/))
-- `introTimeline.ts` define la coreografía (~3,9 s: `entering` 1,76 s → `pulling` 0,85 s → `transition` 1,25 s) como funciones puras del tiempo, derivadas de `TRAPDOOR_LAYOUT`, `ATTIC_SPAWN_POINT` y la posición de la bombilla (sin coordenadas mágicas).
-- Sincronía sonora: la trampilla golpea el suelo a 0,42 s y rebota a ≈0,64 s; la subida empieza a 0,62 s y cada peldaño cruje al apoyar el pie (`footLanding` = 78 % del paso: ≈0,92 / 1,30 / 1,68 s).
+- `introTimeline.ts` define la coreografía (~4,15 s: `entering` 2,05 s → `pulling` 0,85 s → `transition` 1,25 s) como funciones puras del tiempo, derivadas de `TRAPDOOR_LAYOUT`, `ATTIC_SPAWN_POINT` y la posición de la bombilla (sin coordenadas mágicas).
+- Sincronía sonora (orden real de un desván): primero se suben los 3 peldaños (0,14 → 1,40 s) y cada uno cruje al apoyar el pie (`footLanding` = 78 % del paso: ≈0,47 / 0,89 / 1,31 s); justo después se suelta la trampilla, que golpea el suelo a 1,78 s (`trapdoor` en el frame exacto del impacto) y rebota físicamente antes de `pulling`, donde suena `lightSwitch` al tirar de la cuerda. Si se salta la intro, la trampilla cae directamente.
 - `IntroDirector` avanza un reloj en un `ref` dentro de `useFrame` y solo toca el store en los cambios de fase (`advanceIntroPhase`), además de disparar los SFX y el tirón de la cuerda. `skipIntro` salta directamente a `ready`.
 - `CameraRig` y `PaperPlayer` leen ese reloj: el personaje permanece oculto mientras la cámara está en primera persona.
 
@@ -84,11 +84,13 @@ Implementado en [`src/store/usePortfolioStore.ts`](../src/store/usePortfolioStor
 
 ---
 
-## 5. Audio Retro Procedural (0 KB de Assets)
+## 5. Audio Retro Procedural + 2 Micro-samples Lazy
 
 Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 
-- Usa la **Web Audio API** nativa para sintetizar ondas `square`, `triangle` y `sawtooth` en tiempo real (`lightSwitch`, `step`, `jump`, `boxOpen`, `crtPower`, `blip`, `hatchCreak`, `trapdoor`, `trapdoorBounce`, `stairCreak`). Los sonidos de madera combinan un seno con caída de tono, ruido filtrado (golpe + cavidad hueca) y, en los peldaños, un diente de sierra *stick-slip* con vibrato a través de dos resonadores con doble barrido. Cada voz desconecta todos sus nodos en `onended`.
+- Usa la **Web Audio API** nativa para sintetizar ondas `square`, `triangle` y `sawtooth` en tiempo real (`lightSwitch`, `step`, `jump`, `boxOpen`, `crtPower`, `blip`). Cada voz desconecta todos sus nodos en `onended`.
+- **Madera real de la intro:** dos grabaciones CC0 en [`public/audio/`](../public/audio/) (`stair-creak.mp3` ≈46 KB y `trapdoor-slam.mp3` ≈54 KB). `preloadIntroAudio()` las descarga y decodifica una sola vez (`AudioBuffer` cacheado en el contexto compartido) solo cuando el visitante activa el sonido (interruptor de la pantalla de entrada o HUD durante la intro) o pulsa «Entrar al desván» con el sonido ya activo: **el Modo Clásico y las visitas en silencio no descargan ni un byte**. Si falla, se reintenta en la siguiente llamada y, si un buffer aún no está listo, el SFX se omite en silencio.
+  - Se reproduce una ventana medida de cada archivo con `start(now, offset, duration)` (sin recodificar): `stairCreak` = 0,31 s + 0,25 s (transitorio principal del crujido, sin el «crack» posterior) con `playbackRate` ×0,94 / ×1,06 / ×0,99 por peldaño; `trapdoor` = 0,24 s + 0,93 s (impacto a ≈7 ms del inicio). Envolvente con fade-in de 4 ms y fade-out lineal.
 - **Música ambiente original** ([`src/audio/bgm.ts`](../src/audio/bgm.ts)): vals acogedor estilo *pueblecito retro* (3/4 a 108 BPM, 16 compases en Sol mayor, melodía propia) con celesta FM filtrada, piano suave en «um-pa-pa», bajo seno redondo y un pad muy ligero, programado con un scheduler `setInterval` de 25 ms y 400 ms de *lookahead* (sin huecos aunque un frame pesado, como abrir una caja, bloquee el hilo principal). Comparte el `AudioContext` de `sfx.ts` (`getSharedAudioContext()`), pasa por un paso-bajo (2800 Hz de día, 1100 Hz con la luz apagada) y un eco suave, y suena a volumen medio (pico ≈0,08) por debajo de los transitorios de los SFX. El grafo se crea al hacer fade-in (1,2 s) y se destruye tras el fade-out (0,8 s).
 - [`useBackgroundMusic()`](../src/audio/useBackgroundMusic.ts), montado solo por `AtticExperience`, la activa cuando `soundEnabled && mode === 'game' && introPhase ∈ {transition, ready}` y la pestaña está visible (`visibilitychange`); al desmontar (Modo Clásico o fallback WebGL) la apaga. Vive en el chunk 3D lazy: el Modo Clásico no la descarga.
 - **Silenciado por defecto** (`soundEnabled: false`) para respetar a recruiters en oficinas; solo se activa bajo interacción explícita del usuario (HUD o pantalla de entrada), que además desbloquea el `AudioContext`.

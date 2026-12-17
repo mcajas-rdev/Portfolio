@@ -4,21 +4,23 @@ import { ATTIC_SPAWN_POINT, TRAPDOOR_LAYOUT } from '@/scene/physics/aabb';
 import type { IntroPhase } from '@/types/portfolio';
 
 /**
- * First-person intro choreography (~3.9 s), as pure functions of the phase-local time.
+ * First-person intro choreography (~4.2 s), as pure functions of the phase-local time.
  * Every pose derives from TRAPDOOR_LAYOUT, ATTIC_SPAWN_POINT and the bulb layout: no magic coordinates.
  */
 export const INTRO_TIMING = {
-  /** Phase durations in seconds (1.76 + 0.85 + 1.25 = 3.86). */
-  entering: 1.76,
+  /** Phase durations in seconds (2.05 + 0.85 + 1.25 = 4.15). */
+  entering: 2.05,
   pulling: 0.85,
   transition: 1.25,
   /**
-   * Pause on the lower tread while the pushed hatch falls (slam at 0.42 s), rebounds off the floor
-   * (≈ 0.64 s, see AtticTrapdoor) and settles: the climb starts only then, so every sound stays clear.
+   * Real attic order: climb the 3 old treads first (0.14 → 1.40 s, one creak per tread), then the
+   * propped hatch is let go right after the last tread: it falls, slams on the floor at 1.78 s and
+   * rebounds (≈ 2.0 s, see AtticTrapdoor) before the camera moves on to the bulb cord (`pulling`).
    */
-  climbStart: 0.62,
-  /** The visitor pushes the propped hatch; it falls open over `hatchFall` seconds. */
-  hatchPushAt: 0.04,
+  climbStart: 0.14,
+  climbEnd: 1.4,
+  /** The propped hatch is let go; it falls open over `hatchFall` seconds. */
+  hatchPushAt: 1.4,
   hatchFall: 0.38,
   /** Fraction of each step at which the foot lands on the next tread (its `stairCreak` cue). */
   footLanding: 0.78,
@@ -40,7 +42,7 @@ const EYE_HEIGHT = ATTIC_SPAWN_POINT.eye[1] - ATTIC_SPAWN_POINT.position[1];
 /** Climb starts on this tread (0 = top) so exactly 3 steps reach the attic floor. */
 const CLIMB_START_TREAD = 2;
 const CLIMB_STEPS = CLIMB_START_TREAD + 1;
-const STEP_DURATION = (INTRO_TIMING.entering - INTRO_TIMING.climbStart) / CLIMB_STEPS;
+const STEP_DURATION = (INTRO_TIMING.climbEnd - INTRO_TIMING.climbStart) / CLIMB_STEPS;
 const HEAD_BOB = 0.05;
 /** Small dip of the head while tugging the cord. */
 const PULL_DIP = 0.045;
@@ -66,7 +68,7 @@ const SPAWN_LOOK = new THREE.Vector3(...ATTIC_SPAWN_POINT.lookAt);
 const RING = new THREE.Vector3(...BULB_RING_POSITION);
 const PULL_EYE = RING.clone().add(new THREE.Vector3(...PULL_EYE_OFFSET));
 
-/** Foot-landing time of every creaky step (one `stairCreak` each): ≈ 0.92 / 1.30 / 1.68 s. */
+/** Foot-landing time of every creaky step (one `stairCreak` each): ≈ 0.47 / 0.89 / 1.31 s. */
 export const STEP_CUES: readonly number[] = Array.from(
   { length: CLIMB_STEPS },
   (_, i) => INTRO_TIMING.climbStart + (i + INTRO_TIMING.footLanding) * STEP_DURATION,
