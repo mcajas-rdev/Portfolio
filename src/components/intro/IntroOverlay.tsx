@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { playSfx, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
+import { playSfx, preloadAtticAudio, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
@@ -22,6 +22,7 @@ export function IntroEntryScreen() {
   const handleEnter = () => {
     // This click is the user gesture that lets Web Audio start
     unlockAudio();
+    if (soundEnabled) preloadAtticAudio();
     if (prefersReducedMotion()) {
       playSfx('lightSwitch');
       skipIntro();
@@ -37,6 +38,7 @@ export function IntroEntryScreen() {
       unlockAudio();
       // Muted / Classic visits never download public/audio/: fetch only once sound is switched on
       preloadIntroAudio();
+      preloadAtticAudio();
     }
     toggleSound();
   };

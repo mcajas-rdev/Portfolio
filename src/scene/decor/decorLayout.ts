@@ -14,6 +14,7 @@ export interface DecorInstance {
  * Visual hierarchy: every colour here is desaturated and darker than the 4 life boxes
  * (accents #d97706 / #c2703d / #10b981 / #e11d48), so the dressing reads as background noise.
  */
+const THREE_DEG_18 = (18 * Math.PI) / 180;
 const DUST = '#a39686';
 const DUST_DARK = '#857a6c';
 const IRON = '#5b6068';
@@ -78,14 +79,24 @@ function workbenchTools(): DecorInstance[] {
     { position: [wallX, 1.71, z - 0.05], size: [0.03, 0.08, 0.13], color: STEEL },
     { position: [wallX, 1.68, z + 0.35], size: [0.05, 0.13, 0.05], color: '#874437' },
     { position: [wallX, 1.52, z + 0.35], size: [0.02, 0.2, 0.02], color: STEEL },
-    // On the bench: toolbox with handle, paint can, bench vise
+    // On the bench: toolbox with handle, paint can and bench vise, leaving the middle to the radio
     { position: [x + 0.02, topY + 0.09, z + 0.55], size: [0.32, 0.18, 0.5], color: '#7a3b31' },
     { position: [x + 0.02, topY + 0.21, z + 0.55], size: [0.04, 0.06, 0.3], color: IRON },
-    { position: [x + 0.08, topY + 0.1, z - 0.55], size: [0.17, 0.2, 0.17], color: '#66704f' },
-    { position: [x + 0.08, topY + 0.21, z - 0.55], size: [0.18, 0.02, 0.18], color: STEEL },
-    { position: [x + 0.36, topY + 0.06, z - 0.05], size: [0.14, 0.12, 0.2], color: IRON },
+    { position: [x + 0.08, topY + 0.1, z - 0.72], size: [0.17, 0.2, 0.17], color: '#66704f' },
+    { position: [x + 0.08, topY + 0.21, z - 0.72], size: [0.18, 0.02, 0.18], color: STEEL },
+    { position: [x + 0.33, topY + 0.06, z - 0.46], size: [0.14, 0.12, 0.2], color: IRON },
   ];
 }
+
+/**
+ * The interactive boombox (AtticRadio) in the middle of the workbench, its front turned ~18° from
+ * the wall toward the room and the camera. Clear of the toolbox (z ≥ 0.7), the vise (z ≤ 0.04)
+ * and the paint can (z ≤ -0.24) on the same bench top.
+ */
+export const RADIO_SPOT = {
+  position: [WORKBENCH.x + 0.01, WORKBENCH.topY, 0.22] as Vec3Tuple,
+  yaw: Math.PI / 2 - THREE_DEG_18,
+} as const;
 
 function trunkAndPainting(): DecorInstance[] {
   const { x, y, z, width, height, lean } = LEANING_PAINTING;

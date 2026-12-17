@@ -1,5 +1,6 @@
-import { FileDown, Github, Globe, Lightbulb, Linkedin, Mail, Volume2, VolumeX } from 'lucide-react';
-import { playSfx, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
+import { FileDown, Github, Globe, Lightbulb, Linkedin, Mail, Music, Music2, Volume2, VolumeX } from 'lucide-react';
+import { switchMusic } from '@/audio/musicControls';
+import { playBoxOpenSfx, playSfx, preloadAtticAudio, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
 import { profile } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
@@ -7,12 +8,14 @@ import type { BoxId } from '@/types/portfolio';
 import { isWebGLAvailable } from '@/utils/webgl';
 
 const BOX_ORDER: BoxId[] = ['education', 'experience', 'projects', 'hobbies'];
+const HUD_PAPER_CREASE_DELAY_MS = 120;
 
 export function RetroHud() {
   const { locale, toggleLocale, t } = useI18n();
   const mode = usePortfolioStore((s) => s.mode);
   const activeBox = usePortfolioStore((s) => s.activeBox);
   const soundEnabled = usePortfolioStore((s) => s.soundEnabled);
+  const musicPlaying = usePortfolioStore((s) => s.soundEnabled && s.musicEnabled);
   const lightOn = usePortfolioStore((s) => s.lightOn);
   // The intro tugs the cord itself: the HUD switch stays locked until the attic is ready
   const introReady = usePortfolioStore((s) => s.introPhase === 'ready');
@@ -28,7 +31,8 @@ export function RetroHud() {
   const handleBoxJump = (boxId: BoxId) => {
     // A quick jump always completes the intro cleanly (lit attic, controls unlocked)
     skipIntro();
-    playSfx('boxOpen');
+    // No lid choreography here: the papers crease follows the chest creak a little sooner
+    playBoxOpenSfx(boxId, HUD_PAPER_CREASE_DELAY_MS);
     openBox(boxId);
   };
 
@@ -138,8 +142,9 @@ export function RetroHud() {
                 onClick={() => {
                   if (!soundEnabled) {
                     unlockAudio();
-                    // Intro still ahead in the 3D attic: fetch its wood samples now (never in Classic)
+                    // 3D attic only (never in Classic): its Foley, plus the wood samples if the intro is ahead
                     const { mode, introPhase } = usePortfolioStore.getState();
+                    if (mode === 'game') preloadAtticAudio();
                     if (mode === 'game' && introPhase !== 'ready') preloadIntroAudio();
                   }
                   toggleSound();
@@ -149,6 +154,19 @@ export function RetroHud() {
                 className="cursor-pointer rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
               >
                 {soundEnabled ? <Volume2 className="h-3.5 w-3.5" /> : <VolumeX className="h-3.5 w-3.5" />}
+              </button>
+              <button
+                type="button"
+                onClick={() => switchMusic('hud')}
+                title={musicPlaying ? t.hud.musicPause : t.hud.musicPlay}
+                aria-label={musicPlaying ? t.hud.musicPause : t.hud.musicPlay}
+                className={`cursor-pointer rounded border p-1.5 transition ${
+                  musicPlaying
+                    ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300'
+                    : 'border-stone-800 text-stone-500 hover:border-stone-600 hover:text-white'
+                }`}
+              >
+                {musicPlaying ? <Music2 className="h-3.5 w-3.5" /> : <Music className="h-3.5 w-3.5" />}
               </button>
             </>
           )}

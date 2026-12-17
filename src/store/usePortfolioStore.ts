@@ -10,6 +10,10 @@ export interface PortfolioState {
   introPhase: IntroPhase;
   lightOn: boolean;
   soundEnabled: boolean;
+  /** Background music switch (the attic radio), independent of SFX; only audible with `soundEnabled`. */
+  musicEnabled: boolean;
+  /** Increments on every press of the attic radio so AtticRadio can play its mechanical hop. */
+  radioClickCount: number;
   /** Increments on every bulb cord tug (intro or click) so AtticBulb can play its spring jerk. */
   bulbPullCount: number;
   activeBox: BoxId | null;
@@ -37,6 +41,10 @@ export interface PortfolioState {
   pullBulbCord: (lightOn?: boolean) => void;
   toggleLight: () => void;
   toggleSound: () => void;
+  /** Toggles the music; with all sound muted it turns sound and music on together instead. */
+  toggleMusic: () => void;
+  /** Click on the 3D radio: same as `toggleMusic`, plus the radio's hop. */
+  pressRadio: () => void;
   /** Opens a box overlay immediately (HUD quick jump). */
   openBox: (box: BoxId) => void;
   /** Starts the in-world opening choreography for a box. */
@@ -83,12 +91,21 @@ function resolveMode(requested: PortfolioMode): Pick<PortfolioState, 'mode'> & P
   return { mode: requested, ...CLEAR_BOXES };
 }
 
+/** Pressing play while everything is muted switches the radio on (sound + music) instead of toggling. */
+function nextMusicState(state: PortfolioState): Pick<PortfolioState, 'soundEnabled' | 'musicEnabled'> {
+  return state.soundEnabled
+    ? { soundEnabled: true, musicEnabled: !state.musicEnabled }
+    : { soundEnabled: true, musicEnabled: true };
+}
+
 export const usePortfolioStore = create<PortfolioState>((set) => ({
   ...getInitialMode(),
   locale: getInitialLocale(),
   introPhase: 'dark',
   lightOn: false,
   soundEnabled: false,
+  musicEnabled: true,
+  radioClickCount: 0,
   bulbPullCount: 0,
   activeBox: null,
   openingBox: null,
@@ -126,6 +143,8 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
 
   toggleLight: () => set((state) => ({ lightOn: !state.lightOn })),
   toggleSound: () => set((state) => ({ soundEnabled: !state.soundEnabled })),
+  toggleMusic: () => set(nextMusicState),
+  pressRadio: () => set((state) => ({ ...nextMusicState(state), radioClickCount: state.radioClickCount + 1 })),
 
   openBox: (activeBox) => set({ activeBox, openingBox: null, walkTargetBox: null }),
   beginOpenBox: (openingBox) => set({ openingBox, walkTargetBox: null }),

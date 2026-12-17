@@ -281,19 +281,27 @@ function tick(): void {
   }
 }
 
-function rampMaster(g: Graph, value: number, duration: number): void {
+function rampMaster(g: Graph, value: number, duration: number, delay = 0): void {
   const now = g.ctx.currentTime;
   const gain = g.master.gain;
   gain.cancelScheduledValues(now);
   gain.setValueAtTime(gain.value, now);
-  gain.linearRampToValueAtTime(value, now + duration);
+  if (delay > 0) gain.setValueAtTime(gain.value, now + delay);
+  gain.linearRampToValueAtTime(value, now + delay + duration);
+}
+
+export interface BgmTransition {
+  /** Silence before the first note and the fade-in (s): lets the cassette key click ring alone. */
+  startDelay?: number;
+  /** Fade-out length (s); a manual stop uses a short one, in step with the cassette stop click. */
+  fadeOut?: number;
 }
 
 /**
  * Starts (fade-in) or stops (fade-out, then full teardown) the music. Idempotent; a restart during
  * a fade-out reuses the graph. Never call it with `true` unless sound is enabled by the visitor.
  */
-export function setBgmActive(active: boolean): void {
+export function setBgmActive(active: boolean, { startDelay = 0, fadeOut = FADE_OUT }: BgmTransition = {}): void {
   if (active) {
     const ctx = getSharedAudioContext();
     if (!ctx) return;
@@ -303,11 +311,11 @@ export function setBgmActive(active: boolean): void {
     }
     graph ??= buildGraph(ctx);
     if (schedulerId === null) {
-      nextNoteTime = ctx.currentTime + 0.1;
+      nextNoteTime = ctx.currentTime + 0.1 + startDelay;
       schedulerId = window.setInterval(tick, TICK_MS);
       tick();
     }
-    rampMaster(graph, MASTER_LEVEL, FADE_IN);
+    rampMaster(graph, MASTER_LEVEL, FADE_IN, startDelay);
     return;
   }
 
@@ -316,15 +324,26 @@ export function setBgmActive(active: boolean): void {
     window.clearInterval(schedulerId);
     schedulerId = null;
   }
-  rampMaster(graph, 0, FADE_OUT);
+  rampMaster(graph, 0, fadeOut);
   if (teardownId === null) {
     const fading = graph;
     teardownId = window.setTimeout(() => {
       teardownId = null;
       destroyGraph(fading);
       if (graph === fading) graph = null;
-    }, (FADE_OUT + 0.1) * 1000);
+    }, (fadeOut + 0.1) * 1000);
   }
+}
+
+/**
+ * Position inside the current 3/4 bar (0 = downbeat … 1), read from the audio clock so visuals
+ * pulse on the notes actually heard. `null` while the music is not playing. Allocation-free.
+ */
+export function getBgmBarPhase(): number | null {
+  if (!graph || schedulerId === null) return null;
+  const playing = step - (nextNoteTime - graph.ctx.currentTime) / EIGHTH;
+  if (playing < 0) return null;
+  return (playing % EIGHTHS_PER_BAR) / EIGHTHS_PER_BAR;
 }
 
 /** Light off in the attic: close the low-pass for a more intimate, nocturnal tone. */
