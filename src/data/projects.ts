@@ -33,7 +33,7 @@ export const projects: ProjectItem[] = [
     repoUrl: 'https://github.com/mcajas-rdev/Portfolio',
     liveUrl: 'https://mcajas-r.dev',
     iconLabel: 'DEV',
-    emblem: 'crate',
+    hologram: { src: '/brand/logo.jpeg', mode: 'pixel-framed' },
   },
   {
     id: 'gestion-patrimonial-mc',
@@ -67,7 +67,7 @@ export const projects: ProjectItem[] = [
     liveUrl: 'https://gestionpatrimonialmc.com',
     logoUrl: '/projects/gestion-patrimonial-mc.png',
     iconLabel: 'GPMC',
-    emblem: 'window',
+    hologram: { src: '/projects/gestion-patrimonial-mc.png', mode: 'alpha-mask' },
   },
   {
     id: 'fitzink',
@@ -99,6 +99,6 @@ export const projects: ProjectItem[] = [
     stack: ['React Native', 'Expo', 'TypeScript', 'SQLite', 'Supabase', 'PostgreSQL RLS', 'HealthKit', 'Health Connect'],
     accentColor: '#f59e0b',
     iconLabel: 'FZ',
-    emblem: 'flask',
+    emblem: 'fitness',
   },
 ];

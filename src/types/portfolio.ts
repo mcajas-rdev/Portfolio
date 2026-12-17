@@ -53,7 +53,17 @@ export interface ExperienceItem {
 }
 
 /** Pixel-art hologram drawn for a project inside the Box 3 CRT. */
-export type ProjectEmblem = 'crate' | 'window' | 'flask';
+export type ProjectEmblem = 'fitness';
+
+/**
+ * Real artwork projected by the Box 3 CRT:
+ * - `pixel-framed`: opaque pixel art, shown in a bevelled phosphor-tinted frame with scanlines.
+ * - `alpha-mask`: dark artwork on transparency, its silhouette relit as a bright phosphor hologram.
+ */
+export interface ProjectHologram {
+  src: string;
+  mode: 'pixel-framed' | 'alpha-mask';
+}
 
 export interface ProjectItem {
   id: string;
@@ -65,7 +75,9 @@ export interface ProjectItem {
   repoUrl?: string;
   liveUrl?: string;
   iconLabel: string;
-  /** Optional hologram artwork; the CRT falls back to `iconLabel` when absent. */
+  /** Real artwork projected in the CRT; takes precedence over `emblem`. */
+  hologram?: ProjectHologram;
+  /** Pixel-art hologram; the CRT falls back to `iconLabel` when neither artwork is set. */
   emblem?: ProjectEmblem;
   /** Short status badge (e.g. "In production · Private repo"), shown in the CRT and Classic Mode. */
   status?: LocalizedText;

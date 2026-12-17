@@ -1,6 +1,7 @@
 import { useEffect, useRef, type CSSProperties } from 'react';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { HoloEmblem } from '@/components/boxes/crt/HoloEmblem';
+import { HoloLogo } from '@/components/boxes/crt/HoloLogo';
 import { holoTabId } from '@/components/boxes/crt/crtIds';
 import { useI18n } from '@/i18n/useI18n';
 import type { ProjectItem } from '@/types/portfolio';
@@ -15,7 +16,7 @@ interface HoloProjectorProps {
 
 /**
  * Holographic emitter: a light cone rising from a lens on the CRT floor, with one floating
- * pixel-art emblem per project. Emblems behave as an ARIA tablist (roving tabindex) whose
+ * hologram per project (its real logo, or a pixel-art emblem). Emblems behave as an ARIA tablist (roving tabindex) whose
  * panel is the ProjectInspector below.
  */
 export function HoloProjector({ projects, selectedIndex, panelId, onSelect, onStep }: HoloProjectorProps) {
@@ -64,7 +65,11 @@ export function HoloProjector({ projects, selectedIndex, panelId, onSelect, onSt
               className="holo-emblem group relative grid aspect-square w-16 cursor-pointer place-items-center rounded-md outline-none sm:w-20 data-[active=true]:w-24 sm:data-[active=true]:w-32"
             >
               <span className="block h-full w-full p-1.5">
-                <HoloEmblem emblem={project.emblem} fallbackLabel={project.iconLabel} />
+                {project.hologram ? (
+                  <HoloLogo hologram={project.hologram} color={project.accentColor} />
+                ) : (
+                  <HoloEmblem emblem={project.emblem} fallbackLabel={project.iconLabel} />
+                )}
               </span>
             </button>
           );
