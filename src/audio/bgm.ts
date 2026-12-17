@@ -1,60 +1,81 @@
 import { getSharedAudioContext } from '@/audio/sfx';
 
 /**
- * Original cozy lo-fi ambience for the attic, synthesized live (0 KB of audio files).
+ * Original cozy "little retro town" waltz for the attic, synthesized live (0 KB of audio files).
  *
  * Graph (built on start, torn down after every fade-out):
  *   voices ─► tone (warm low-pass, closes at night) ─┬─► master ─► speakers
  *                                                    └─► echo (dotted-eighth delay, damped feedback) ─► master
  *
- * A lookahead scheduler (setInterval 25 ms, 150 ms ahead) places notes on an eighth-note grid at
- * 72 BPM. Every note stops its own oscillators and disconnects its nodes when it ends.
- * Composition: 8 bars in F major — Fmaj9 · Am9 · Dm9 · B♭maj9 · Gm9 · Am7 · B♭maj7 · Csus2 —
- * with a warm pad, a soft FM electric piano (chord stabs + a sparse melody) and a sine bass.
+ * A lookahead scheduler (setInterval 25 ms, 400 ms ahead so a busy frame — e.g. opening a box —
+ * never leaves a gap) places notes on an eighth-note grid: gentle 3/4 waltz at 108 BPM.
+ * Every note stops its own oscillators and disconnects its nodes when it ends.
+ * Composition: 16 bars in G major with an original, simple celesta tune; soft piano "oom-pah-pah"
+ * (round bass on beat 1, chord on beats 2 and 3) and a very light pad underneath.
  */
 
-const BPM = 72;
+const BPM = 108;
 const EIGHTH = 60 / BPM / 2;
-const EIGHTHS_PER_BAR = 8;
-const LOOKAHEAD = 0.15;
+/** 3/4: three quarter notes = six eighths. */
+const EIGHTHS_PER_BAR = 6;
+const LOOKAHEAD = 0.4;
 const TICK_MS = 25;
 
-/** Mix: measured peak ≈ 0.045, ~30 % of the average SFX peak, so every effect stays clearly on top. */
-const MASTER_LEVEL = 0.1;
+/**
+ * Mix: medium level (measured peak ≈ 0.08): clearly audible, yet below the UI effects' transients
+ * and well under the intro's wood sounds.
+ */
+const MASTER_LEVEL = 0.3;
 const FADE_IN = 1.2;
 const FADE_OUT = 0.8;
-const TONE_DAY = 1600;
-const TONE_NIGHT = 700;
+const TONE_DAY = 2800;
+const TONE_NIGHT = 1100;
 
 interface Chord {
   bass: number;
-  /** Close voicing (MIDI) shared by the pad and the e-piano stabs. */
+  /** Close voicing (MIDI) for the piano "pah" chords and the soft pad. */
   voicing: readonly number[];
 }
 
 const PROGRESSION: readonly Chord[] = [
-  { bass: 41, voicing: [57, 60, 64, 67] }, // Fmaj9  (A C E G over F)
-  { bass: 45, voicing: [55, 60, 64, 71] }, // Am9    (G C E B over A)
-  { bass: 38, voicing: [53, 57, 60, 64] }, // Dm9    (F A C E over D)
-  { bass: 46, voicing: [57, 60, 62, 65] }, // B♭maj9 (A C D F over B♭)
-  { bass: 43, voicing: [53, 57, 58, 62] }, // Gm9    (F A B♭ D over G)
-  { bass: 45, voicing: [55, 60, 64, 69] }, // Am7    (G C E A over A)
-  { bass: 46, voicing: [57, 62, 65, 69] }, // B♭maj7 (A D F A over B♭)
-  { bass: 48, voicing: [55, 60, 62, 67] }, // Csus2  (G C D G over C) → back to F
+  { bass: 43, voicing: [59, 62, 67] }, // G
+  { bass: 40, voicing: [59, 62, 67] }, // Em7    (B D G over E)
+  { bass: 48, voicing: [59, 64, 67] }, // Cmaj7  (B E G over C)
+  { bass: 50, voicing: [60, 62, 67] }, // Dsus4  (C D G over D)
+  { bass: 47, voicing: [59, 62, 67] }, // G/B
+  { bass: 48, voicing: [62, 64, 67] }, // Cadd9  (D E G over C)
+  { bass: 45, voicing: [60, 64, 67] }, // Am7    (C E G over A)
+  { bass: 50, voicing: [57, 62, 66] }, // D      (A D F♯)
+  { bass: 40, voicing: [59, 64, 67] }, // Em
+  { bass: 48, voicing: [59, 64, 67] }, // Cmaj7
+  { bass: 43, voicing: [59, 62, 67] }, // G
+  { bass: 47, voicing: [57, 62, 66] }, // Bm7    (A D F♯ over B)
+  { bass: 48, voicing: [59, 64, 67] }, // Cmaj7
+  { bass: 45, voicing: [60, 64, 67] }, // Am7
+  { bass: 50, voicing: [60, 62, 66] }, // D7     (C D F♯)
+  { bass: 43, voicing: [59, 62, 67] }, // G
 ];
 
-/** Original sparse melody: [bar, eighth, MIDI note, length in eighths]. */
+/** Original celesta tune: [bar, eighth (0–5), MIDI note, length in eighths]. */
 const MELODY: readonly (readonly [number, number, number, number])[] = [
-  [0, 2, 72, 2], [0, 4, 69, 1], [0, 5, 67, 3],
-  [1, 3, 76, 2], [1, 5, 72, 3],
-  [2, 0, 74, 2], [2, 2, 77, 1], [2, 3, 76, 2], [2, 6, 72, 2],
-  [3, 2, 74, 4], [3, 6, 72, 2],
-  [4, 1, 70, 1], [4, 2, 69, 2], [4, 4, 65, 2], [4, 6, 67, 2],
-  [5, 2, 72, 2], [5, 4, 76, 4],
-  [6, 0, 74, 2], [6, 3, 72, 1], [6, 4, 69, 2], [6, 6, 65, 2],
-  [7, 2, 67, 6],
+  [0, 0, 74, 2], [0, 2, 71, 1], [0, 3, 74, 1], [0, 4, 79, 2],
+  [1, 0, 76, 2], [1, 2, 74, 1], [1, 3, 71, 1], [1, 4, 67, 2],
+  [2, 0, 69, 1], [2, 1, 71, 1], [2, 2, 72, 2], [2, 4, 76, 2],
+  [3, 0, 74, 3], [3, 3, 76, 1], [3, 4, 78, 2],
+  [4, 0, 79, 2], [4, 2, 78, 1], [4, 3, 76, 1], [4, 4, 74, 2],
+  [5, 0, 76, 3], [5, 3, 74, 1], [5, 4, 72, 2],
+  [6, 0, 71, 2], [6, 2, 72, 1], [6, 3, 69, 1], [6, 4, 76, 2],
+  [7, 0, 74, 6],
+  [8, 0, 71, 2], [8, 2, 76, 2], [8, 4, 79, 2],
+  [9, 0, 76, 2], [9, 2, 79, 1], [9, 3, 76, 1], [9, 4, 71, 2],
+  [10, 0, 74, 1], [10, 1, 76, 1], [10, 2, 74, 1], [10, 3, 71, 1], [10, 4, 67, 2],
+  [11, 0, 78, 2], [11, 2, 74, 2], [11, 4, 71, 2],
+  [12, 0, 72, 2], [12, 2, 76, 1], [12, 3, 79, 3],
+  [13, 0, 81, 2], [13, 2, 79, 1], [13, 3, 76, 1], [13, 4, 72, 2],
+  [14, 0, 74, 1], [14, 1, 76, 1], [14, 2, 78, 1], [14, 3, 81, 1], [14, 4, 78, 2],
+  [15, 0, 79, 4],
 ];
-/** Every third pass leaves the melody out so the loop breathes. */
+/** Every third pass leaves the tune out (piano waltz only) so the loop breathes. */
 const MELODY_REST_CYCLE = 3;
 
 const midiToHz = (midi: number) => 440 * 2 ** ((midi - 69) / 12);
@@ -129,17 +150,17 @@ function finishVoice(sources: readonly OscillatorNode[], nodes: readonly AudioNo
   }
 }
 
-/** Warm pad note: two slightly detuned triangles with a slow swell and a long release. */
+/** Very light pad under the waltz: two slightly detuned triangles with a slow swell. */
 function playPad(g: Graph, midi: number, start: number, length: number): void {
   const { ctx } = g;
   const level = ctx.createGain();
-  const release = 1.4;
+  const release = 1.2;
   level.gain.setValueAtTime(0.0001, start);
-  level.gain.linearRampToValueAtTime(0.045, start + 1.1);
-  level.gain.setValueAtTime(0.045, start + length);
+  level.gain.linearRampToValueAtTime(0.018, start + 0.8);
+  level.gain.setValueAtTime(0.018, start + length);
   level.gain.exponentialRampToValueAtTime(0.0001, start + length + release);
   level.connect(g.input);
-  const oscillators = [-7, 7].map((cents) => {
+  const oscillators = [-6, 6].map((cents) => {
     const osc = ctx.createOscillator();
     osc.type = 'triangle';
     osc.frequency.value = midiToHz(midi);
@@ -151,8 +172,8 @@ function playPad(g: Graph, midi: number, start: number, length: number): void {
   finishVoice(oscillators, [level], start + length + release + 0.05);
 }
 
-/** Soft FM electric piano: sine carrier, 1:1 modulator whose index decays into a round tone. */
-function playKeys(g: Graph, midi: number, start: number, length: number, velocity: number): void {
+/** Soft piano: sine carrier with a 1:1 FM modulator whose brightness fades right after the hammer. */
+function playPiano(g: Graph, midi: number, start: number, length: number, velocity: number): void {
   const { ctx } = g;
   const freq = midiToHz(midi);
   const carrier = ctx.createOscillator();
@@ -161,12 +182,12 @@ function playKeys(g: Graph, midi: number, start: number, length: number, velocit
   const amp = ctx.createGain();
   carrier.frequency.value = freq;
   modulator.frequency.value = freq;
-  index.gain.setValueAtTime(freq * 1.1, start);
-  index.gain.exponentialRampToValueAtTime(freq * 0.08, start + 0.7);
-  const tail = Math.max(length, 0.6) + 0.9;
+  index.gain.setValueAtTime(freq * 0.9, start);
+  index.gain.exponentialRampToValueAtTime(freq * 0.05, start + 0.35);
+  const tail = length + 0.5;
   amp.gain.setValueAtTime(0.0001, start);
-  amp.gain.exponentialRampToValueAtTime(velocity, start + 0.012);
-  amp.gain.exponentialRampToValueAtTime(velocity * 0.35, start + 0.5);
+  amp.gain.exponentialRampToValueAtTime(velocity, start + 0.008);
+  amp.gain.exponentialRampToValueAtTime(velocity * 0.3, start + 0.3);
   amp.gain.exponentialRampToValueAtTime(0.0001, start + tail);
   modulator.connect(index);
   index.connect(carrier.frequency);
@@ -177,7 +198,36 @@ function playKeys(g: Graph, midi: number, start: number, length: number, velocit
   finishVoice([carrier, modulator], [index, amp], start + tail + 0.05);
 }
 
-/** Round sine bass with a gentle attack. */
+/**
+ * Filtered celesta / glockenspiel: a pure sine bar plus a short inharmonic FM shimmer (ratio 3.5)
+ * that dies within ~0.12 s, so the attack sparkles but the sustain stays round and soft.
+ */
+function playCelesta(g: Graph, midi: number, start: number, length: number, velocity: number): void {
+  const { ctx } = g;
+  const freq = midiToHz(midi);
+  const carrier = ctx.createOscillator();
+  const modulator = ctx.createOscillator();
+  const index = ctx.createGain();
+  const amp = ctx.createGain();
+  carrier.frequency.value = freq;
+  modulator.frequency.value = freq * 3.5;
+  index.gain.setValueAtTime(freq * 0.7, start);
+  index.gain.exponentialRampToValueAtTime(freq * 0.01, start + 0.12);
+  const tail = Math.min(1.6, length + 0.9);
+  amp.gain.setValueAtTime(0.0001, start);
+  amp.gain.exponentialRampToValueAtTime(velocity, start + 0.004);
+  amp.gain.exponentialRampToValueAtTime(velocity * 0.4, start + 0.18);
+  amp.gain.exponentialRampToValueAtTime(0.0001, start + tail);
+  modulator.connect(index);
+  index.connect(carrier.frequency);
+  carrier.connect(amp);
+  amp.connect(g.input);
+  carrier.start(start);
+  modulator.start(start);
+  finishVoice([carrier, modulator], [index, amp], start + tail + 0.05);
+}
+
+/** Round, light sine bass with a soft attack (kept low: it shares the register of the `step` SFX). */
 function playBass(g: Graph, midi: number, start: number, length: number): void {
   const { ctx } = g;
   const osc = ctx.createOscillator();
@@ -185,13 +235,13 @@ function playBass(g: Graph, midi: number, start: number, length: number): void {
   osc.type = 'sine';
   osc.frequency.value = midiToHz(midi);
   amp.gain.setValueAtTime(0.0001, start);
-  amp.gain.exponentialRampToValueAtTime(0.16, start + 0.04);
-  amp.gain.exponentialRampToValueAtTime(0.06, start + length * 0.7);
-  amp.gain.exponentialRampToValueAtTime(0.0001, start + length + 0.25);
+  amp.gain.exponentialRampToValueAtTime(0.11, start + 0.025);
+  amp.gain.exponentialRampToValueAtTime(0.035, start + length * 0.8);
+  amp.gain.exponentialRampToValueAtTime(0.0001, start + length + 0.2);
   osc.connect(amp);
   amp.connect(g.input);
   osc.start(start);
-  finishVoice([osc], [amp], start + length + 0.3);
+  finishVoice([osc], [amp], start + length + 0.25);
 }
 
 function scheduleStep(g: Graph, globalStep: number, time: number): void {
@@ -201,20 +251,20 @@ function scheduleStep(g: Graph, globalStep: number, time: number): void {
   const cycle = Math.floor(barIndex / PROGRESSION.length);
   const chord = PROGRESSION[bar];
 
+  // Waltz accompaniment: "oom" (bass) on beat 1, "pah-pah" (soft piano chord) on beats 2 and 3
   if (eighth === 0) {
+    playBass(g, chord.bass, time, EIGHTH * 2);
     for (const note of chord.voicing) playPad(g, note, time, EIGHTH * EIGHTHS_PER_BAR);
-    for (const note of chord.voicing) playKeys(g, note, time, EIGHTH * 2, 0.028);
-    playBass(g, chord.bass, time, EIGHTH * 4);
   }
-  if (eighth === 5) {
-    // Lazy off-beat stab: the upper half of the voicing
-    for (const note of chord.voicing.slice(2)) playKeys(g, note, time, EIGHTH, 0.02);
+  if (eighth === 2 || eighth === 4) {
+    for (const note of chord.voicing) playPiano(g, note, time, EIGHTH * 1.2, eighth === 2 ? 0.045 : 0.035);
   }
-  if (eighth === 6) playBass(g, chord.bass + 12, time, EIGHTH * 1.5);
+  // A playful pickup into every fourth bar
+  if (eighth === 5 && bar % 4 === 3) playBass(g, chord.bass + 7, time, EIGHTH);
 
   if (cycle % MELODY_REST_CYCLE !== MELODY_REST_CYCLE - 1) {
     for (const [noteBar, noteEighth, midi, length] of MELODY) {
-      if (noteBar === bar && noteEighth === eighth) playKeys(g, midi, time, length * EIGHTH, 0.075);
+      if (noteBar === bar && noteEighth === eighth) playCelesta(g, midi, time, length * EIGHTH, 0.11);
     }
   }
 }
@@ -222,8 +272,8 @@ function scheduleStep(g: Graph, globalStep: number, time: number): void {
 function tick(): void {
   if (!graph) return;
   const now = graph.ctx.currentTime;
-  // After a stall (suspended context, throttled timer) skip ahead instead of bursting old notes
-  if (nextNoteTime < now) nextNoteTime = now + 0.05;
+  // After a long stall (suspended context, throttled timer) skip ahead instead of bursting old notes
+  if (nextNoteTime < now) nextNoteTime = now + 0.02;
   while (nextNoteTime < now + LOOKAHEAD) {
     scheduleStep(graph, step, nextNoteTime);
     nextNoteTime += EIGHTH;

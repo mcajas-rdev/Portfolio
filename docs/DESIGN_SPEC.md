@@ -24,7 +24,7 @@ Documento vivo que recoge todas las decisiones funcionales, estéticas y de expe
 2. **Primera persona (1,76 s):** se empuja la trampilla (crujido de bisagra mientras cae), golpea el suelo y rebota (`hatchCreak` → `trapdoor` → `trapdoorBounce`, cada uno en su frame exacto); después se suben 3 peldaños viejos, cada uno con su pisada hueca y su crujido de madera en un tono distinto (`stairCreak`).
 3. **Tirón de la cuerda (0,85 s):** primer plano de la cuerda; al tirar se enciende la bombilla.
 4. **Transición a tercera persona (1,25 s):** la cámara se desliza hasta la vista diorama mostrando primero las cajas iluminadas; el personaje aparece al alejarse la cámara.
-5. **Música ambiente:** al encenderse la bombilla entra con fade-in una pieza original y tranquila (lo-fi cálido a 72 BPM) si el sonido está activado; se vuelve más íntima con la luz apagada y se pausa al cambiar de pestaña.
+5. **Música ambiente:** al encenderse la bombilla entra con fade-in un vals original, cálido y juguetón estilo *pueblecito retro* (celesta, piano suave y bajo redondo a 108 BPM) si el sonido está activado; suena en bucle continuo, también con una caja abierta; se vuelve más íntima con la luz apagada y se pausa al cambiar de pestaña.
 6. **Saltar intro:** botón «Saltar intro (ESC)», `Esc` o `Espacio`, o saltar a una caja desde el HUD. Con `prefers-reduced-motion` la intro se omite.
 7. El botón de luz del HUD queda **bloqueado (visual y funcionalmente)** hasta que termina la intro; después la bombilla funciona como interruptor.
 
