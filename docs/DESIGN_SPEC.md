@@ -19,13 +19,14 @@ Documento vivo que recoge todas las decisiones funcionales, estéticas y de expe
 - Las **4 cajas** están alineadas al **fondo** del desván (Estudios, Experiencia, Proyectos, Personal, de izquierda a derecha), con su etiqueta flotante numerada.
 - La **trampilla con escalera** está en el **frente**: es por donde entra el visitante. La bombilla con cuerda cuelga en el centro y la ventana con luz exterior queda arriba a la derecha.
 
-### Intro del desván (~3,5 s, siempre saltable)
+### Intro del desván (~3,9 s, siempre saltable)
 1. **Pantalla de entrada** sobre el desván en penumbra: logo, botón **«Entrar al desván»**, interruptor de **sonido retro (OFF por defecto)** y enlace directo al **Modo Clásico**.
-2. **Primera persona (1,4 s):** se empuja la trampilla y se suben 3 peldaños con crujidos (`trapdoor`, `stairCreak`).
+2. **Primera persona (1,76 s):** se empuja la trampilla (crujido de bisagra mientras cae), golpea el suelo y rebota (`hatchCreak` → `trapdoor` → `trapdoorBounce`, cada uno en su frame exacto); después se suben 3 peldaños viejos, cada uno con su pisada hueca y su crujido de madera en un tono distinto (`stairCreak`).
 3. **Tirón de la cuerda (0,85 s):** primer plano de la cuerda; al tirar se enciende la bombilla.
 4. **Transición a tercera persona (1,25 s):** la cámara se desliza hasta la vista diorama mostrando primero las cajas iluminadas; el personaje aparece al alejarse la cámara.
-5. **Saltar intro:** botón «Saltar intro (ESC)», `Esc` o `Espacio`, o saltar a una caja desde el HUD. Con `prefers-reduced-motion` la intro se omite.
-6. El botón de luz del HUD queda **bloqueado (visual y funcionalmente)** hasta que termina la intro; después la bombilla funciona como interruptor.
+5. **Música ambiente:** al encenderse la bombilla entra con fade-in una pieza original y tranquila (lo-fi cálido a 72 BPM) si el sonido está activado; se vuelve más íntima con la luz apagada y se pausa al cambiar de pestaña.
+6. **Saltar intro:** botón «Saltar intro (ESC)», `Esc` o `Espacio`, o saltar a una caja desde el HUD. Con `prefers-reduced-motion` la intro se omite.
+7. El botón de luz del HUD queda **bloqueado (visual y funcionalmente)** hasta que termina la intro; después la bombilla funciona como interruptor.
 
 ### Cámara y Controles Híbridos (PC + Móvil)
 - **Cámara diorama 3/4 elevada** (estilo *Captain Toad / Super Mario 3D World*): nunca bloquea el ratón ni usa cámara en primera persona mareante.

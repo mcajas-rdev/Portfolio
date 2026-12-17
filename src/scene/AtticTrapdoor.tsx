@@ -24,6 +24,9 @@ const { hatchProppedAngle, hatchOpenAngle } = TRAPDOOR_LAYOUT;
 const BOUNCE_SPRING = { stiffness: 260, damping: 15 };
 const BOUNCE_IMPULSE = 1.7;
 const FLOOR_RESTITUTION = 0.3;
+/** Landing speed (rad/s) mapped to full `trapdoorBounce` loudness; slower contacts stay silent. */
+const BOUNCE_SOUND_SPEED = 0.35;
+const BOUNCE_SOUND_MIN_SPEED = 0.08;
 
 /**
  * Hatch leaf in hinge space: closed it spans x ∈ [-LEAF_WIDTH, 0] over the opening.
@@ -58,8 +61,10 @@ function createHatchGeometry() {
 /**
  * Wooden hatch of the attic stairwell (the stairwell itself is baked into the shell timber).
  * The leaf pivots on its own hinge axis: propped near upright on the entry screen, pushed over at
- * the start of the climb (accelerating fall → `trapdoor` thud → small rebound) and then resting
- * open on the floor, matching the stairwell AABB. Skipping the intro lets the fall finish.
+ * the start of the climb and then resting open on the floor, matching the stairwell AABB.
+ * Sound follows the motion frame by frame: `hatchCreak` on the push, `trapdoor` on the exact
+ * impact frame and `trapdoorBounce` when the leaf lands again after its first rebound.
+ * Skipping the intro lets the fall finish.
  */
 export function AtticTrapdoor({ textures }: AtticTrapdoorProps) {
   const leaf = useDisposable(createHatchGeometry);
@@ -67,12 +72,14 @@ export function AtticTrapdoor({ textures }: AtticTrapdoorProps) {
   // Remounting after the intro (e.g. back from Classic Mode) starts with the hatch already open
   const fallTime = useRef(usePortfolioStore.getState().introPhase === 'dark' ? 0 : Infinity);
   const bounce = useRef<SpringState>({ value: 0, velocity: 0 });
+  const floorContacts = useRef(0);
 
   useFrame((_, delta) => {
     const pivot = pivotRef.current;
     if (!pivot) return;
     if (usePortfolioStore.getState().introPhase === 'dark') {
       fallTime.current = 0;
+      floorContacts.current = 0;
       pivot.rotation.z = hatchProppedAngle;
       return;
     }
@@ -81,6 +88,10 @@ export function AtticTrapdoor({ textures }: AtticTrapdoorProps) {
     const previous = fallTime.current;
     fallTime.current = previous + dt;
     const fall = (fallTime.current - INTRO_TIMING.hatchPushAt) / INTRO_TIMING.hatchFall;
+    if (previous < INTRO_TIMING.hatchPushAt && fallTime.current >= INTRO_TIMING.hatchPushAt) {
+      // Push frame: the hinge squeals for the whole fall
+      playSfx('hatchCreak');
+    }
     if (fall < 1) {
       const k = easeInCubic(Math.max(0, fall));
       pivot.rotation.z = hatchProppedAngle + (hatchOpenAngle - hatchProppedAngle) * k;
@@ -97,6 +108,11 @@ export function AtticTrapdoor({ textures }: AtticTrapdoorProps) {
       stepSpring(state, 0, BOUNCE_SPRING, dt);
       if (state.value < 0) {
         // The leaf cannot sink into the floor: bounce back with some energy lost
+        const landingSpeed = Math.abs(state.velocity);
+        if (floorContacts.current === 0 && landingSpeed >= BOUNCE_SOUND_MIN_SPEED) {
+          playSfx('trapdoorBounce', landingSpeed / BOUNCE_SOUND_SPEED);
+        }
+        floorContacts.current += 1;
         state.value = 0;
         state.velocity = Math.abs(state.velocity) * FLOOR_RESTITUTION;
         if (state.velocity < 0.05) state.velocity = 0;

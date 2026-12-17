@@ -25,7 +25,8 @@ App.tsx
 - Cuando se abre una caja (`activeBox !== null`), el `<Canvas>` cambia su `frameloop` a `'demand'`: solo se renderiza mientras algún muelle o prop llama a `invalidate()`. En reposo con el panel abierto se miden **0 draw calls WebGL**.
 
 ### Intro en primera persona ([`src/scene/intro/`](../src/scene/intro/))
-- `introTimeline.ts` define la coreografía (~3,5 s: `entering` 1,4 s → `pulling` 0,85 s → `transition` 1,25 s) como funciones puras del tiempo, derivadas de `TRAPDOOR_LAYOUT`, `ATTIC_SPAWN_POINT` y la posición de la bombilla (sin coordenadas mágicas).
+- `introTimeline.ts` define la coreografía (~3,9 s: `entering` 1,76 s → `pulling` 0,85 s → `transition` 1,25 s) como funciones puras del tiempo, derivadas de `TRAPDOOR_LAYOUT`, `ATTIC_SPAWN_POINT` y la posición de la bombilla (sin coordenadas mágicas).
+- Sincronía sonora: la trampilla golpea el suelo a 0,42 s y rebota a ≈0,64 s; la subida empieza a 0,62 s y cada peldaño cruje al apoyar el pie (`footLanding` = 78 % del paso: ≈0,92 / 1,30 / 1,68 s).
 - `IntroDirector` avanza un reloj en un `ref` dentro de `useFrame` y solo toca el store en los cambios de fase (`advanceIntroPhase`), además de disparar los SFX y el tirón de la cuerda. `skipIntro` salta directamente a `ready`.
 - `CameraRig` y `PaperPlayer` leen ese reloj: el personaje permanece oculto mientras la cámara está en primera persona.
 
@@ -87,7 +88,9 @@ Implementado en [`src/store/usePortfolioStore.ts`](../src/store/usePortfolioStor
 
 Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 
-- Usa la **Web Audio API** nativa para sintetizar ondas `square`, `triangle` y `sawtooth` en tiempo real (`lightSwitch`, `step`, `jump`, `boxOpen`, `crtPower`, `blip`, `trapdoor`, `stairCreak`).
+- Usa la **Web Audio API** nativa para sintetizar ondas `square`, `triangle` y `sawtooth` en tiempo real (`lightSwitch`, `step`, `jump`, `boxOpen`, `crtPower`, `blip`, `hatchCreak`, `trapdoor`, `trapdoorBounce`, `stairCreak`). Los sonidos de madera combinan un seno con caída de tono, ruido filtrado (golpe + cavidad hueca) y, en los peldaños, un diente de sierra *stick-slip* con vibrato a través de dos resonadores con doble barrido. Cada voz desconecta todos sus nodos en `onended`.
+- **Música ambiente original** ([`src/audio/bgm.ts`](../src/audio/bgm.ts)): pad cálido, piano eléctrico FM y bajo seno (8 compases en Fa, 72 BPM) programados con un scheduler `setInterval` de 25 ms y 150 ms de *lookahead*. Comparte el `AudioContext` de `sfx.ts` (`getSharedAudioContext()`), pasa por un paso-bajo (1600 Hz de día, 700 Hz con la luz apagada) y un eco suave, y se mezcla a ~30 % del nivel de los SFX. El grafo se crea al hacer fade-in (1,2 s) y se destruye tras el fade-out (0,8 s).
+- [`useBackgroundMusic()`](../src/audio/useBackgroundMusic.ts), montado solo por `AtticExperience`, la activa cuando `soundEnabled && mode === 'game' && introPhase ∈ {transition, ready}` y la pestaña está visible (`visibilitychange`); al desmontar (Modo Clásico o fallback WebGL) la apaga. Vive en el chunk 3D lazy: el Modo Clásico no la descarga.
 - **Silenciado por defecto** (`soundEnabled: false`) para respetar a recruiters en oficinas; solo se activa bajo interacción explícita del usuario (HUD o pantalla de entrada), que además desbloquea el `AudioContext`.
 
 ---
