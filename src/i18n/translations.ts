@@ -28,7 +28,24 @@ export interface UiDictionary {
     soundStateOff: string;
     skipIntro: string;
     skipToClassic: string;
+    /** Keyboard + mouse hint (fine pointer). */
     controlsHint: string;
+    /** Touch screens: no keys, only taps. */
+    touchControlsHint: string;
+  };
+  trapdoor: {
+    replayIntro: string;
+  };
+  /** The player's one-line RPG speech bubble. */
+  player: {
+    name: string;
+    greeting: string;
+    /** Rotating lines when the character is tapped / clicked. */
+    pokes: readonly string[];
+    lightOn: string;
+    lightOff: string;
+    musicOn: string;
+    musicOff: string;
   };
   boxes: {
     close: string;
@@ -137,7 +154,25 @@ export const translations: Record<Locale, UiDictionary> = {
       soundStateOff: 'OFF',
       skipIntro: 'Saltar intro (ESC)',
       skipToClassic: 'Ir directo al Modo Clásico',
-      controlsHint: 'WASD / Flechas para moverte · Espacio para saltar · Clic en una caja para abrirla',
+      controlsHint: 'WASD / Flechas o clic en el suelo para moverte · Espacio para saltar · Clic en una caja para abrirla',
+      touchControlsHint: 'Toca una caja para abrirla · Toca el suelo para caminar · Toca al personaje',
+    },
+    trapdoor: {
+      replayIntro: '↺ Repetir entrada',
+    },
+    player: {
+      name: 'Mario',
+      greeting: '¡Hola! Bienvenido a mi desván. Abre una caja.',
+      pokes: [
+        'Cada caja guarda un trozo de mi historia.',
+        'Todo lo que ves aquí está dibujado con código.',
+        'Código limpio y commits pequeños: mi religión.',
+        '¿Buscas a alguien para tu equipo? Caja 2.',
+      ],
+      lightOn: '¡Luz! Así se ven mejor las cajas.',
+      lightOff: 'Modo noche: ideal para depurar.',
+      musicOn: '♪ Mi vals para programar.',
+      musicOff: 'Silencio. Modo concentración.',
     },
     boxes: {
       close: 'Cerrar caja',
@@ -245,7 +280,25 @@ export const translations: Record<Locale, UiDictionary> = {
       soundStateOff: 'OFF',
       skipIntro: 'Skip intro (ESC)',
       skipToClassic: 'Skip to Classic Mode',
-      controlsHint: 'WASD / Arrows to move · Space to jump · Click any box to open it',
+      controlsHint: 'WASD / Arrows or click the floor to move · Space to jump · Click any box to open it',
+      touchControlsHint: 'Tap a box to open it · Tap the floor to walk · Tap the character',
+    },
+    trapdoor: {
+      replayIntro: '↺ Replay intro',
+    },
+    player: {
+      name: 'Mario',
+      greeting: 'Hi! Welcome to my attic. Open a box.',
+      pokes: [
+        'Every box holds a piece of my story.',
+        'Everything you see here is drawn with code.',
+        'Clean code and small commits: my creed.',
+        'Hiring for your team? Try box 2.',
+      ],
+      lightOn: 'Lights on! The boxes look better now.',
+      lightOff: 'Night mode: perfect for debugging.',
+      musicOn: '♪ My coding waltz is back.',
+      musicOff: 'Quiet now. Focus mode.',
     },
     boxes: {
       close: 'Close box',

@@ -84,6 +84,9 @@ export const ATTIC_PROP_OBSTACLES: Aabb2D[] = [
 /** Everything the player collides with on the floor. */
 export const ATTIC_OBSTACLES: Aabb2D[] = [...ATTIC_BOX_LAYOUT, ...ATTIC_PROP_OBSTACLES];
 
+/** Collision radius of the paper cut-out on the floor. */
+export const PLAYER_RADIUS = 0.48;
+
 /**
  * Resolves simple 2D circle-vs-AABB collisions on the attic floor (XZ plane).
  * Zero WASM physics overhead, crisp Mario-style movement.
@@ -172,4 +175,27 @@ export function getBoxApproachPoint(box: Aabb2D, out: ApproachPoint): ApproachPo
   out.z = box.z + box.halfD + APPROACH_FRONT_GAP;
   out.facing = side === 1 ? -1 : 1;
   return out;
+}
+
+/** The stairwell plus the open hatch (first prop obstacle): never a walk destination. */
+const STAIRWELL = ATTIC_PROP_OBSTACLES[0];
+
+/**
+ * Tap-to-walk: turns a floor hit into a reachable destination, or null when it should be ignored
+ * (stairwell / hatch, or outside the attic floor). A tap inside a prop or beside a wall is pushed
+ * out to the nearest spot the player can actually stand on (same solver as the movement).
+ */
+export function resolveWalkTarget(x: number, z: number): [number, number] | null {
+  const margin = 0.6;
+  if (
+    x < ATTIC_BOUNDS.minX - margin ||
+    x > ATTIC_BOUNDS.maxX + margin ||
+    z < ATTIC_BOUNDS.minZ - margin ||
+    z > ATTIC_BOUNDS.maxZ + margin
+  ) {
+    return null;
+  }
+  if (Math.abs(x - STAIRWELL.x) <= STAIRWELL.halfW && Math.abs(z - STAIRWELL.z) <= STAIRWELL.halfD) return null;
+  const resolved = resolveFloorMovement(x, z, PLAYER_RADIUS, ATTIC_OBSTACLES);
+  return [resolved.x, resolved.z];
 }

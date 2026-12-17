@@ -29,10 +29,15 @@ App.tsx
 - Sincronía sonora (orden real de un desván): primero se suben los 3 peldaños (0,14 → 1,40 s) y cada uno cruje al apoyar el pie (`footLanding` = 78 % del paso: ≈0,47 / 0,89 / 1,31 s); justo después se suelta la trampilla, que golpea el suelo a 1,78 s (`trapdoor` en el frame exacto del impacto) y rebota físicamente antes de `pulling`, donde suena `lightSwitch` al tirar de la cuerda. Si se salta la intro, la trampilla cae directamente.
 - `IntroDirector` avanza un reloj en un `ref` dentro de `useFrame` y solo toca el store en los cambios de fase (`advanceIntroPhase`), además de disparar los SFX y el tirón de la cuerda. `skipIntro` salta directamente a `ready`.
 - `CameraRig` y `PaperPlayer` leen ese reloj: el personaje permanece oculto mientras la cámara está en primera persona.
+- **Repetir la entrada:** con el desván listo, la trampilla abierta es clicable (tooltip `↺ Repetir entrada`). `replayIntro()` vuelve a `entering` con la luz apagada y limpia destinos/hover; `AtticTrapdoor` detecta `introReplayCount`, levanta la hoja hasta su pose apuntalada (0,4 s) y la deja caer de nuevo con su golpe real tras el 3.er peldaño; `PaperPlayer` devuelve al personaje al spawn mientras está oculto. Si el visitante activó el sonido más tarde (radio/HUD), el clic precarga antes los samples de madera. El vals se funde al empezar la subida y vuelve a entrar con la bombilla (`transition`) sin duplicar el scheduler.
 
 ### Etiquetas `<Html>` con portal estable
 - Todas las etiquetas flotantes de las cajas se montan con `portal` en una capa DOM fija creada por `AtticExperience` antes que el árbol 3D. Sin ella, drei recrea la raíz React de cada etiqueta cuando R3F conecta sus eventos y el desmontaje diferido de React 19 borraba la etiqueta nueva.
-- Están siempre montadas y se ocultan con CSS (`invisible`), lo que además las saca del orden de tabulación.
+- Están siempre montadas y se ocultan con CSS (`invisible`), lo que además las saca del orden de tabulación. Igual el tooltip del radiocassette, el de la trampilla y el bocadillo del personaje.
+- Su `position` es siempre un array constante: uno nuevo en cada render haría que R3F reaplicase la prop e invalidase el `frameloop="demand"` bajo un modal abierto.
+
+### Bocadillo RPG del personaje ([`PlayerSpeechBubble`](../src/scene/PlayerSpeechBubble.tsx))
+- Una línea sobre la cabeza, montada dentro del grupo raíz del jugador (sigue el paseo, no el giro de papel). Solo habla en eventos discretos del store (suscripción, nunca en `useFrame`): saludo al terminar la intro (~4,2 s), reacción breve (~3 s) a la luz y a la música, y una frase rotatoria cada vez que se toca o se clica al personaje (`pokePlayer()`, mini-salto + `blip`). Se cierra al instante cuando una caja empieza a abrirse o se repite la intro.
 
 ---
 
@@ -58,6 +63,8 @@ Implementado en [`src/scene/AtticRoom.tsx`](../src/scene/AtticRoom.tsx) y sus pi
 - **Cono volumétrico ligero:** `ConeGeometry` abierta con `AdditiveBlending`, gradiente pixelado y solo caras frontales (1 draw call, sin post-procesado).
 - **Game feel con muelles** ([`src/scene/utils/spring.ts`](../src/scene/utils/spring.ts)): tapa de las cajas (asomarse, saltitos y rebote al cerrarse) y tirón de la cuerda, sin asignaciones por frame. Mientras un muelle se mueve se llama a `invalidate()` para que también anime con `frameloop="demand"`.
 - **Decoración** (cajas, libros, telarañas, alfombra) siempre fuera de `ATTIC_BOUNDS`; los bloques repetidos usan `InstancedMesh`.
+- **Ventana viva** ([`windowSky.ts`](../src/scene/textures/windowSky.ts)): un único `CanvasTexture` de 48×40 repintado a ~10 fps (solo se sube la textura en cada tick; 0 draw calls extra). De día, sol y 3 nubes que se desplazan con *wrap*; de noche, luna creciente, estrellas con fases propias y una estrella fugaz diagonal cada ~6,5–9,5 s. Se congela con un modal abierto y con `prefers-reduced-motion` (solo repinta al cambiar día/noche).
+- **Polvo en suspensión de día y de noche:** un solo `<Sparkles>` (1 draw call), ámbar cálido con la bombilla y azul-plata lunar más tenue (`opacity` 0,32) a oscuras; `speed = 0` bajo un modal.
 - **Props que asoman al abrir una caja** ([`src/scene/AtticBox.tsx`](../src/scene/AtticBox.tsx)): hojas de papel voxel en Estudios/Experiencia (geometría fusionada `kit.papers` con `vertexColors`), haz holográfico en Proyectos y estrella pixel-art en Personal. Cada uno es **1 draw call**, invisible con la caja cerrada, sin raycast ni sombra. `stepEmerging()` interpola su nivel 0 → 1 mientras la tapa se abre y, en cuanto el panel está arriba, lo fija en su pose final y deja de animarlo para que `frameloop="demand"` pueda reposar.
 
 ---
@@ -70,6 +77,7 @@ Implementadas en [`src/scene/physics/aabb.ts`](../src/scene/physics/aabb.ts):
 - Esto permite:
   - Movimiento instantáneo y preciso (sin inercia "resbaladiza").
   - Empuje suave al rodear las cajas en modo teclado y llegada exacta frente a la caja en modo *click-to-walk*.
+  - **Tap-to-walk:** un clic/toque en el suelo (`walkTargetPoint`, exclusivo con `walkTargetBox`) pasa por `resolveWalkTarget()`: se ignora en el hueco de la escalera o fuera del suelo y, si cae dentro de un prop o junto a una pared, se empuja al punto alcanzable más cercano con el mismo solver. El jugador camina con la misma física y se detiene al llegar, por timeout o si apenas avanza durante 0,35 s (bloqueado detrás de un obstáculo). Teclas, abrir/cerrar caja y cambiar de modo cancelan el destino. Un anillo pixelado (1 draw call solo mientras se ve) marca el destino.
   - Cero dependencias externas y latencia nula de inicialización.
 
 ---
@@ -105,6 +113,7 @@ Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 - Los datos en `src/data/` usan `LocalizedText` (`{ es: string; en: string }`).
 - El diccionario de interfaz vive en `src/i18n/translations.ts` y se consume con `useI18n()`.
 - El idioma inicial se detecta automáticamente desde `navigator.language` y se puede alternar en vivo desde el HUD actualizando `document.documentElement.lang`.
+- La pista de controles se adapta al dispositivo con `useMediaQuery('(pointer: coarse)')` (reactiva): teclado + clic en escritorio, solo toques en pantallas táctiles (sin WASD ni Espacio).
 
 ---
 
@@ -114,7 +123,7 @@ Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 | :--- | :--- | :--- | :--- |
 | **Carga inicial / Modo Clásico (JS + CSS gzip)** | lo mínimo posible | **~130 KB** (`react-vendor` 71 + `motion-vendor` 28 + `index` 20 + CSS 11) | Escena 3D detrás de `React.lazy`; `index.html` solo precarga `react-vendor` y `motion-vendor` |
 | **Escena 3D (lazy, gzip)** | solo bajo demanda | **~256 KB** (`three-core` 178 + `r3f-vendor` 60 + `AtticExperience` 20) | Chunks separados con `manualChunks`; nunca se piden en Clásico |
-| **Draw calls en el Desván 3D** | `< 80` | **51–53** con las cajas cerradas (incl. pase de sombra) · **54** máx. abriendo una caja · **0** en reposo con el panel abierto | `InstancedMesh`, materiales compartidos, geometría voxel fusionada por material, props de caja de 1 draw call y `frameloop="demand"` |
+| **Draw calls en el Desván 3D** | `< 80` | **59** día / **60** noche en escritorio (+1 con el marcador de destino) · **52** en móvil · **0** en reposo con el panel abierto | `InstancedMesh`, materiales compartidos, geometría voxel fusionada por material, props de caja de 1 draw call y `frameloop="demand"` |
 | **Pixel Ratio (`dpr`)** | `[1, 2]` máx. | — | Evita renderizar a 3x/4x en móviles Retina |
 | **Shadow Map** | `1024×1024` | 1 pase | Una sola `SpotLight` con sombra en la bombilla del desván |
 | **Modelos `.glb`** | `5–30 KB` c/u | 0 modelos | Todo es geometría procedural; si se añaden, `gltfpack -cc -d -mi` (ver [`ASSETS_PIPELINE.md`](ASSETS_PIPELINE.md)) |

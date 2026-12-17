@@ -16,8 +16,6 @@ export interface AtticTextures {
   crate: THREE.CanvasTexture;
   rug: THREE.CanvasTexture;
   cobweb: THREE.CanvasTexture;
-  windowDay: THREE.CanvasTexture;
-  windowNight: THREE.CanvasTexture;
   windowLight: THREE.CanvasTexture;
   lightCone: THREE.CanvasTexture;
   glow: THREE.CanvasTexture;
@@ -436,64 +434,8 @@ function createStarStickerTexture() {
 }
 
 // ---------------------------------------------------------------------------
-// Window landscapes (day when the bulb is on, night when it is off)
+// Window light (the animated landscape itself lives in windowSky.ts)
 // ---------------------------------------------------------------------------
-
-const CLOUD: Sprite = ['...WW.....', '.WWWWWW.W.', 'WWWWWWWWWW', '.SSSSSSSS.'];
-const MOON: Sprite = ['.MMM.', 'MMM..', 'MM...', 'MMM..', '.MMM.'];
-
-function paintSkyBands(ctx: CanvasRenderingContext2D, bands: readonly string[]) {
-  const bandHeight = Math.ceil(24 / bands.length);
-  bands.forEach((color, i) => px(ctx, color, 0, i * bandHeight, 32, bandHeight));
-}
-
-/** Two rolling retro hills (the "colinas" of the logo), outlined pixel by pixel. */
-function paintHills(
-  ctx: CanvasRenderingContext2D,
-  back: { fill: string; outline: string },
-  front: { fill: string; outline: string },
-) {
-  for (let x = 0; x < 32; x++) {
-    const backTop = 15 + Math.round(3 * Math.cos((x - 22) / 4.5));
-    px(ctx, back.fill, x, backTop, 1, 24 - backTop);
-    px(ctx, back.outline, x, backTop);
-  }
-  for (let x = 0; x < 32; x++) {
-    const frontTop = 19 + Math.round(2.5 * Math.cos((x - 7) / 4));
-    px(ctx, front.fill, x, frontTop, 1, 24 - frontTop);
-    px(ctx, front.outline, x, frontTop);
-  }
-}
-
-function createWindowDayTexture() {
-  return createPixelTexture({ width: 32, height: 24, seed: 61 }, (ctx) => {
-    paintSkyBands(ctx, ['#4f9be0', '#65aee8', '#82c1ef', '#a6d5f5']);
-    px(ctx, '#fde68a', 4, 3, 3, 3);
-    px(ctx, '#fef9c3', 5, 4);
-    stampSprite(ctx, CLOUD, { W: '#ffffff', S: '#d4e6f5' }, 15, 4);
-    stampSprite(ctx, CLOUD, { W: '#ffffff', S: '#d4e6f5' }, 2, 10);
-    paintHills(ctx, { fill: '#3fae55', outline: '#1f6f35' }, { fill: '#2f8f43', outline: '#164e27' });
-  });
-}
-
-function createWindowNightTexture() {
-  return createPixelTexture({ width: 32, height: 24, seed: 67 }, (ctx, rng) => {
-    paintSkyBands(ctx, ['#0b1330', '#111c45', '#18275a', '#1f3168']);
-    for (let i = 0; i < 16; i++) {
-      px(ctx, rng() < 0.5 ? '#fef9c3' : '#c7d2fe', randInt(rng, 32), randInt(rng, 15));
-    }
-    // A couple of brighter twinkling "plus" stars
-    for (const [x, y] of [[8, 4], [17, 8]] as const) {
-      px(ctx, '#fffbeb', x, y);
-      px(ctx, '#a5b4fc', x - 1, y);
-      px(ctx, '#a5b4fc', x + 1, y);
-      px(ctx, '#a5b4fc', x, y - 1);
-      px(ctx, '#a5b4fc', x, y + 1);
-    }
-    stampSprite(ctx, MOON, { M: '#fef3c7' }, 24, 2);
-    paintHills(ctx, { fill: '#10302d', outline: '#1f4a45' }, { fill: '#0a1f1c', outline: '#173a35' });
-  });
-}
 
 /** 2×2 window panes projected on the floor (additive, black = no light). */
 function createWindowLightTexture() {
@@ -595,8 +537,6 @@ export function createAtticTextures(): AtticTextures {
     crate: createCrateTexture(),
     rug: createRugTexture(),
     cobweb: createCobwebTexture(),
-    windowDay: createWindowDayTexture(),
-    windowNight: createWindowNightTexture(),
     windowLight: createWindowLightTexture(),
     lightCone: createLightConeTexture(),
     glow: createGlowTexture(),

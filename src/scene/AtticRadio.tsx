@@ -40,6 +40,8 @@ const NOTE_CYCLE = 2.4;
 const NOTE_SIZE = 0.11;
 
 const reelDummy = new THREE.Object3D();
+/** Stable array: re-renders (hover, play state) must not re-apply it and invalidate the frameloop. */
+const TOOLTIP_POSITION: [number, number, number] = [0, 0.62, 0];
 
 interface AtticRadioProps {
   labelLayer: RefObject<HTMLDivElement | null>;
@@ -196,7 +198,7 @@ export function AtticRadio({ labelLayer }: AtticRadioProps) {
       {/* Hover tooltip on the stable label layer (same React 19 caveat as AtticBox labels) */}
       <Html
         portal={labelLayer as RefObject<HTMLElement>}
-        position={[0, 0.62, 0]}
+        position={TOOLTIP_POSITION}
         center
         distanceFactor={11}
         zIndexRange={[10, 0]}

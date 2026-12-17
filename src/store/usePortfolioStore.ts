@@ -22,6 +22,12 @@ export interface PortfolioState {
   hoveredBox: BoxId | null;
   nearbyBox: BoxId | null;
   walkTargetBox: BoxId | null;
+  /** Tap-to-walk destination on the attic floor, world `[x, z]` (exclusive with `walkTargetBox`). */
+  walkTargetPoint: [number, number] | null;
+  /** Increments on every "replay intro" (trapdoor click) so the hatch and the player can reset. */
+  introReplayCount: number;
+  /** Increments on every tap / click on the character (its speech bubble picks the next line). */
+  playerPokeCount: number;
 
   /** Switching to 'game' is ignored (with a notice) when the device has no WebGL. */
   setMode: (mode: PortfolioMode) => void;
@@ -56,6 +62,11 @@ export interface PortfolioState {
   setHoveredBox: (box: BoxId | null) => void;
   setNearbyBox: (box: BoxId | null) => void;
   requestWalkToBox: (box: BoxId | null) => void;
+  /** Walks to a floor point (or cancels with null); cancels any pending walk to a box. */
+  requestWalkToPoint: (point: [number, number] | null) => void;
+  /** Trapdoor click: replays the first-person entry from the stairs (attic ready, no box open). */
+  replayIntro: () => void;
+  pokePlayer: () => void;
 }
 
 const NEXT_INTRO_PHASE: Record<IntroPhase, IntroPhase> = {
@@ -82,7 +93,7 @@ function getInitialMode(): Pick<PortfolioState, 'mode' | 'classicFallback'> {
 }
 
 /** Leaving the attic always cancels any open box, choreography or pending walk. */
-const CLEAR_BOXES = { activeBox: null, openingBox: null, walkTargetBox: null } as const;
+const CLEAR_BOXES = { activeBox: null, openingBox: null, walkTargetBox: null, walkTargetPoint: null } as const;
 
 function resolveMode(requested: PortfolioMode): Pick<PortfolioState, 'mode'> & Partial<PortfolioState> {
   if (requested === 'game' && !isWebGLAvailable()) {
@@ -112,6 +123,9 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   hoveredBox: null,
   nearbyBox: null,
   walkTargetBox: null,
+  walkTargetPoint: null,
+  introReplayCount: 0,
+  playerPokeCount: 0,
 
   setMode: (mode) => set(resolveMode(mode)),
   toggleMode: () => set((state) => resolveMode(state.mode === 'game' ? 'classic' : 'game')),
@@ -146,12 +160,27 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   toggleMusic: () => set(nextMusicState),
   pressRadio: () => set((state) => ({ ...nextMusicState(state), radioClickCount: state.radioClickCount + 1 })),
 
-  openBox: (activeBox) => set({ activeBox, openingBox: null, walkTargetBox: null }),
-  beginOpenBox: (openingBox) => set({ openingBox, walkTargetBox: null }),
+  openBox: (activeBox) => set({ activeBox, openingBox: null, walkTargetBox: null, walkTargetPoint: null }),
+  beginOpenBox: (openingBox) => set({ openingBox, walkTargetBox: null, walkTargetPoint: null }),
   finishOpenBox: () =>
     set((state) => (state.openingBox ? { activeBox: state.openingBox, openingBox: null } : {})),
-  closeBox: () => set({ activeBox: null, openingBox: null, walkTargetBox: null }),
+  closeBox: () => set(CLEAR_BOXES),
   setHoveredBox: (hoveredBox) => set({ hoveredBox }),
   setNearbyBox: (nearbyBox) => set({ nearbyBox }),
-  requestWalkToBox: (walkTargetBox) => set({ walkTargetBox }),
+  requestWalkToBox: (walkTargetBox) => set({ walkTargetBox, walkTargetPoint: null }),
+  requestWalkToPoint: (walkTargetPoint) => set({ walkTargetPoint, walkTargetBox: null }),
+  replayIntro: () =>
+    set((state) => {
+      if (state.mode !== 'game' || state.introPhase !== 'ready' || state.activeBox || state.openingBox) return {};
+      return {
+        introPhase: 'entering',
+        lightOn: false,
+        walkTargetBox: null,
+        walkTargetPoint: null,
+        hoveredBox: null,
+        nearbyBox: null,
+        introReplayCount: state.introReplayCount + 1,
+      };
+    }),
+  pokePlayer: () => set((state) => ({ playerPokeCount: state.playerPokeCount + 1 })),
 }));

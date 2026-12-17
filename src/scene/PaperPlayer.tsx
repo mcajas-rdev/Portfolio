@@ -1,5 +1,5 @@
-import { useEffect, useRef, useState } from 'react';
-import { useFrame } from '@react-three/fiber';
+import { useEffect, useRef, useState, type RefObject } from 'react';
+import { useFrame, type ThreeEvent } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
 import { playBoxOpenSfx, playSfx } from '@/audio/sfx';
@@ -8,12 +8,15 @@ import { PlayerDust } from '@/scene/effects/PlayerDust';
 import { INTRO_TIMING, type IntroClock } from '@/scene/intro/introTimeline';
 import {
   ATTIC_OBSTACLES,
+  ATTIC_SPAWN_POINT,
   findNearestInteractableBox,
   getBoxApproachPoint,
   getBoxLayout,
+  PLAYER_RADIUS,
   resolveFloorMovement,
   type ApproachPoint,
 } from '@/scene/physics/aabb';
+import { PlayerSpeechBubble } from '@/scene/PlayerSpeechBubble';
 import {
   createProceduralPlayerSheet,
   setSpriteFrame,
@@ -21,12 +24,19 @@ import {
 } from '@/scene/textures/playerSprites';
 import { stepSpring, type SpringState } from '@/scene/utils/spring';
 import { useDisposable } from '@/scene/utils/useDisposable';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
+import { usePortfolioStore, type PortfolioState } from '@/store/usePortfolioStore';
 
 const WALK_SPEED = 4.2;
 const GRAVITY = -22;
 const JUMP_VELOCITY = 7.4;
-const PLAYER_RADIUS = 0.48;
+/** Tap on the character: a smaller, happy hop. */
+const POKE_JUMP_VELOCITY = JUMP_VELOCITY * 0.72;
+/**
+ * The sprite quad is wider than the cut-out: taps on its transparent margins fall through to the
+ * floor (tap-to-walk) or the box behind instead of poking the character.
+ */
+const POKE_HIT_U: readonly [number, number] = [0.25, 0.75];
+const POKE_HIT_V_MAX = 0.86;
 
 /** World size of one 32×32 sprite frame. The art's feet sit one texel above the frame bottom. */
 const SPRITE_SIZE = 1.4;
@@ -47,6 +57,9 @@ const OPEN_HOP_VELOCITY = 3.2;
 const ARRIVAL_DISTANCE = 0.2;
 /** Safety net: if the walk is blocked, open anyway after this long. */
 const WALK_TIMEOUT = 3;
+/** Tap-to-walk gives up when the player barely advances for this long (tapped behind a prop). */
+const STUCK_TIMEOUT = 0.35;
+const STUCK_PROGRESS = 0.3;
 
 /** Pop-in of the cut-out when the intro hands over to the 3rd-person camera. */
 const REVEAL_SPRING = { stiffness: 210, damping: 15 };
@@ -58,6 +71,16 @@ const STEP_INTERVAL = 0.28;
 interface PaperPlayerProps {
   playerPosRef: React.RefObject<THREE.Vector3>;
   introClock: React.RefObject<IntroClock>;
+  /** DOM layer hosting the in-world labels (the RPG speech bubble). */
+  labelLayer: RefObject<HTMLDivElement | null>;
+}
+
+const isPokeable = (s: PortfolioState) => s.introPhase === 'ready' && !s.activeBox && !s.openingBox;
+
+/** True when the hit lands on the cut-out itself rather than the transparent sprite margins. */
+function hitsCutout(event: ThreeEvent<MouseEvent | PointerEvent>): boolean {
+  const uv = event.uv;
+  return !!uv && uv.x >= POKE_HIT_U[0] && uv.x <= POKE_HIT_U[1] && uv.y <= POKE_HIT_V_MAX;
 }
 
 /** Hidden while the camera is in first person (it would sit right in front of the lens). */
@@ -101,7 +124,7 @@ function createPlayerResources() {
  * - Pixel dust puffs while running and on landing
  * - Box opening choreography: walk to the box, face it, gesture, then reveal the overlay
  */
-export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
+export function PaperPlayer({ playerPosRef, introClock, labelLayer }: PaperPlayerProps) {
   const { sheet, depthMaterial } = useDisposable(createPlayerResources);
   const [dustPool] = useState(() => createDustPool(DUST_CAPACITY));
 
@@ -119,6 +142,9 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
   const stepCooldown = useRef(0);
   const dustCooldown = useRef(0);
   const walkTime = useRef(0);
+  const stuckTime = useRef(0);
+  /** This sprite set the pointer cursor (so it only ever resets its own, never a box's). */
+  const pointerCursor = useRef(false);
   const openTime = useRef(0);
   const animation = useRef<{ clip: PlayerAnimation; frame: number; time: number }>({
     clip: 'idle',
@@ -137,7 +163,7 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
       const state = usePortfolioStore.getState();
       if (event.code === 'Escape') {
         // Cancels a pending walk, the opening choreography or the open overlay
-        if (state.activeBox || state.openingBox || state.walkTargetBox) state.closeBox();
+        if (state.activeBox || state.openingBox || state.walkTargetBox || state.walkTargetPoint) state.closeBox();
         return;
       }
       if (shouldIgnoreKey(event)) return;
@@ -185,10 +211,22 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
 
     const dt = Math.min(delta, 0.05);
     // --- Intro hand-over: hidden in first person, then a springy pop-in with a dust puff ----
+    // (also on "replay intro": back to the spawn point, facing the boxes, standing still)
     if (!isPlayerRevealed(introClock.current)) {
       root.visible = false;
       reveal.current.value = 0;
       reveal.current.velocity = 0;
+      playerPosRef.current.set(...ATTIC_SPAWN_POINT.position);
+      root.position.copy(playerPosRef.current);
+      facing.current = 1;
+      flip.current.value = 0;
+      flip.current.velocity = 0;
+      velocityY.current = 0;
+      squash.current.value = 0;
+      squash.current.velocity = 0;
+      wasAirborne.current = false;
+      walkTime.current = 0;
+      stuckTime.current = 0;
       return;
     }
     if (!root.visible) {
@@ -214,7 +252,9 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
       if (keys.KeyS || keys.ArrowDown) moveZ += 1;
 
       if (moveX !== 0 || moveZ !== 0) {
+        // Keys always win over a pending walk (to a box or to a tapped point)
         if (state.walkTargetBox) state.requestWalkToBox(null);
+        if (state.walkTargetPoint) state.requestWalkToPoint(null);
         walkTime.current = 0;
       } else if (state.walkTargetBox) {
         const box = getBoxLayout(state.walkTargetBox);
@@ -240,6 +280,21 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
             moveZ = dz / dist;
           }
         }
+      } else if (state.walkTargetPoint) {
+        // Tap-to-walk: same physics and animation as the keys; stops on arrival, timeout or a wall
+        const [goalX, goalZ] = state.walkTargetPoint;
+        const dx = goalX - pos.x;
+        const dz = goalZ - pos.z;
+        const dist = Math.hypot(dx, dz);
+        walkTime.current += dt;
+        if (dist < ARRIVAL_DISTANCE || walkTime.current > WALK_TIMEOUT || stuckTime.current > STUCK_TIMEOUT) {
+          walkTime.current = 0;
+          stuckTime.current = 0;
+          state.requestWalkToPoint(null);
+        } else {
+          moveX = dx / dist;
+          moveZ = dz / dist;
+        }
       } else {
         walkTime.current = 0;
       }
@@ -264,6 +319,9 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
         PLAYER_RADIUS,
         ATTIC_OBSTACLES,
       );
+      // Blocked tap-to-walk (pushed back by a prop / wall): counts toward giving up
+      const advanced = Math.hypot(resolved.x - pos.x, resolved.z - pos.z);
+      stuckTime.current = advanced < WALK_SPEED * dt * STUCK_PROGRESS ? stuckTime.current + dt : 0;
       pos.x = resolved.x;
       pos.z = resolved.z;
 
@@ -334,13 +392,41 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
     if (nearby !== state.nearbyBox) state.setNearbyBox(nearby);
   });
 
+  /** Tap / click on the character: happy hop, squash, blip and the next line in its bubble. */
+  const handlePoke = (event: ThreeEvent<MouseEvent>) => {
+    const store = usePortfolioStore.getState();
+    if (!isPokeable(store) || !hitsCutout(event)) return; // falls through to the floor / box behind
+    event.stopPropagation();
+    if (playerPosRef.current.y <= 0.01) velocityY.current = POKE_JUMP_VELOCITY;
+    squash.current.velocity += TAKEOFF_STRETCH;
+    playSfx('blip');
+    store.pokePlayer();
+  };
+
   return (
     <>
       <group ref={rootRef} position={[0, 0, 0.5]}>
         <Billboard lockX lockZ>
           <group ref={flipRef}>
             <group ref={bodyRef}>
-              <mesh position={[0, SPRITE_CENTER_Y, 0]} castShadow receiveShadow customDepthMaterial={depthMaterial}>
+              <mesh
+                position={[0, SPRITE_CENTER_Y, 0]}
+                castShadow
+                receiveShadow
+                customDepthMaterial={depthMaterial}
+                onClick={handlePoke}
+                onPointerMove={(event) => {
+                  const over = isPokeable(usePortfolioStore.getState()) && hitsCutout(event);
+                  if (over === pointerCursor.current) return;
+                  pointerCursor.current = over;
+                  document.body.style.cursor = over ? 'pointer' : 'auto';
+                }}
+                onPointerOut={() => {
+                  if (!pointerCursor.current) return;
+                  pointerCursor.current = false;
+                  document.body.style.cursor = 'auto';
+                }}
+              >
                 <planeGeometry args={[SPRITE_SIZE, SPRITE_SIZE]} />
                 {/* alphaTest cut-out (no blending): single pass, no transparency sorting issues */}
                 <meshStandardMaterial
@@ -353,6 +439,8 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
             </group>
           </group>
         </Billboard>
+        {/* Follows the walk but not the paper flip / squash */}
+        <PlayerSpeechBubble labelLayer={labelLayer} />
       </group>
       <PlayerDust pool={dustPool} />
     </>
