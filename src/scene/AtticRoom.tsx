@@ -4,6 +4,7 @@ import { AtticBox } from '@/scene/AtticBox';
 import { AtticBulb } from '@/scene/AtticBulb';
 import { AtticDecor } from '@/scene/AtticDecor';
 import { AtticLighting } from '@/scene/AtticLighting';
+import { AtticRadio } from '@/scene/AtticRadio';
 import { AtticTrapdoor } from '@/scene/AtticTrapdoor';
 import { AtticWindow } from '@/scene/AtticWindow';
 import { createAtticShell } from '@/scene/geometry/atticShell';
@@ -52,6 +53,8 @@ export function AtticRoom({ labelLayer }: AtticRoomProps) {
       <AtticTrapdoor textures={textures} />
       <AtticWindow textures={textures} lightLevel={lightLevel} />
       <AtticDecor textures={textures} />
+      {/* Interactive boombox on the workbench: the background music, play / pause */}
+      <AtticRadio labelLayer={labelLayer} />
 
       {/* Cozy dust motes floating in the bulb light */}
       {lightOn && (

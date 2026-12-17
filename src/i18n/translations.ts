@@ -8,8 +8,17 @@ export interface UiDictionary {
     soundOff: string;
     lightToggle: string;
     lightLocked: string;
+    /** Music button label: what a press does (play / pause the radio's waltz). */
+    musicPlay: string;
+    musicPause: string;
     downloadCv: string;
     boxes: Record<BoxId, string>;
+  };
+  radio: {
+    stateOn: string;
+    stateOff: string;
+    hintPause: string;
+    hintPlay: string;
   };
   intro: {
     enterAttic: string;
@@ -104,6 +113,8 @@ export const translations: Record<Locale, UiDictionary> = {
       soundOff: 'Sonido OFF',
       lightToggle: 'Luz del desván',
       lightLocked: 'Luz del desván (disponible al terminar la intro)',
+      musicPlay: 'Poner música (radiocassette)',
+      musicPause: 'Pausar música (radiocassette)',
       downloadCv: 'CV (PDF)',
       boxes: {
         education: '1. Estudios',
@@ -111,6 +122,12 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: '3. Proyectos',
         hobbies: '4. Personal',
       },
+    },
+    radio: {
+      stateOn: '♪ Radio · ON',
+      stateOff: '♪ Radio · OFF',
+      hintPause: 'Clic para pausar el vals',
+      hintPlay: 'Clic para poner música',
     },
     intro: {
       enterAttic: 'Entrar al desván',
@@ -204,6 +221,8 @@ export const translations: Record<Locale, UiDictionary> = {
       soundOff: 'Sound OFF',
       lightToggle: 'Attic light',
       lightLocked: 'Attic light (available after the intro)',
+      musicPlay: 'Play music (boombox)',
+      musicPause: 'Pause music (boombox)',
       downloadCv: 'Resume (PDF)',
       boxes: {
         education: '1. Education',
@@ -211,6 +230,12 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: '3. Projects',
         hobbies: '4. Personal',
       },
+    },
+    radio: {
+      stateOn: '♪ Radio · ON',
+      stateOff: '♪ Radio · OFF',
+      hintPause: 'Click to pause the waltz',
+      hintPlay: 'Click to play music',
     },
     intro: {
       enterAttic: 'Enter the attic',

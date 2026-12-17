@@ -2,7 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useFrame } from '@react-three/fiber';
 import { Billboard } from '@react-three/drei';
 import * as THREE from 'three';
-import { playSfx } from '@/audio/sfx';
+import { playBoxOpenSfx, playSfx } from '@/audio/sfx';
 import { createDustPool, emitDust } from '@/scene/effects/dustPool';
 import { PlayerDust } from '@/scene/effects/PlayerDust';
 import { INTRO_TIMING, type IntroClock } from '@/scene/intro/introTimeline';
@@ -40,6 +40,8 @@ const WALK_TILT = -0.07;
 
 /** Opening choreography: gesture + lid + camera zoom before the overlay appears. */
 const OPEN_DURATION = 0.42;
+/** Papers boxes: the crease plays as the sheets emerge, before the dossier shows (OPEN_DURATION). */
+const PAPER_CREASE_DELAY_MS = 200;
 const OPEN_GESTURE_SWITCH = 0.16;
 const OPEN_HOP_VELOCITY = 3.2;
 const ARRIVAL_DISTANCE = 0.2;
@@ -230,8 +232,9 @@ export function PaperPlayer({ playerPosRef, introClock }: PaperPlayerProps) {
             openTime.current = 0;
             if (grounded) velocityY.current = OPEN_HOP_VELOCITY;
             squash.current.velocity += TAKEOFF_STRETCH * 0.6;
-            playSfx('boxOpen');
             state.beginOpenBox(box.id);
+            // Chest creak as the lid springs open; paper crease as the voxel sheets rise (≈ 200 ms)
+            playBoxOpenSfx(box.id, PAPER_CREASE_DELAY_MS);
           } else {
             moveX = dx / dist;
             moveZ = dz / dist;
