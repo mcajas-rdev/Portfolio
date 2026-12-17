@@ -43,7 +43,7 @@ Al abrir una caja, el personaje camina hasta ella, la tapa se abre con un muelle
 | :--- | :--- | :--- | :--- |
 | **1. Estudios** | Asoman 3 hojas de papel voxel | **Dossier de papel retro:** pestaña de carpeta `01 · ESTUDIOS`, hojas apiladas, sello «Archivo 01-NN», fechas en `JetBrains Mono`, contenido en `Inter`, botón discreto **Descargar CV (PDF)** en el pie | Sobria y legible |
 | **2. Experiencia** | Asoman 3 hojas de papel voxel | Mismo dossier (`02 · EXPERIENCIA`) con logros en viñetas y chips de stack | Sobria y legible |
-| **3. Proyectos** | Haz holográfico verde | **Terminal CRT de los 80:** encendido del tubo, hologramas pixel-art por proyecto, descripción, stack, repositorio y demo en 1–2 clics | Creativa (retro-futurista) |
+| **3. Proyectos** | Haz holográfico verde | **Terminal CRT de los 80:** encendido del tubo, hologramas por proyecto (logos reales relucientes en fósforo o emblema pixel-art), descripción, stack, repositorio y demo en 1–2 clics | Creativa (retro-futurista) |
 | **4. Personal** | Estrella pixel-art flotante | **Inventario RPG:** cofre con 4 objetos pixel-art, escenario de inspección con el personaje sosteniendo el objeto, hoja de atributos (Tipo · Ritual · Efecto) | Personal |
 
 Tipografía: `Inter` para contenido, `JetBrains Mono` para fechas/stack/datos, `Silkscreen` solo para micro-etiquetas, pestañas y sellos. Todas las vistas respetan `prefers-reduced-motion` y no desbordan a 1440×900 ni a 390×844.

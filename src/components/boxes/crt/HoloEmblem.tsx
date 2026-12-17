@@ -5,58 +5,23 @@ import type { ProjectEmblem } from '@/types/portfolio';
  * Rows are parsed once at module load into horizontal runs, so each emblem is a handful of <rect>s.
  */
 const EMBLEM_ART: Record<ProjectEmblem, readonly string[]> = {
-  crate: [
+  // FitZink: a heart (health) floating over a dumbbell (training)
+  fitness: [
     '................',
+    '....###..###....',
+    '...#++o##ooo#...',
+    '...#+ooooooo#...',
+    '....#oooooo#....',
+    '.....#oooo#.....',
+    '......#oo#......',
     '.......##.......',
-    '.....##++##.....',
-    '...##++++++##...',
-    '.##++++++++++##.',
-    '.#o##++++++##o#.',
-    '.#ooo##++##ooo#.',
-    '.#ooooo##ooooo#.',
-    '.#o#ooo##ooo#o#.',
-    '.#ooooo##ooooo#.',
-    '.#o#ooo##ooo#o#.',
-    '.#ooooo##ooooo#.',
-    '.##oooo##oooo##.',
-    '...##oo##oo##...',
-    '.....######.....',
     '................',
-  ],
-  window: [
-    '................',
-    '................',
-    '.##############.',
-    '.#+.+.+.......#.',
-    '.##############.',
-    '.#............#.',
-    '.#.++++++.....#.',
-    '.#.......####.#.',
-    '.#.+++++......#.',
-    '.#............#.',
-    '.#.oooo.oooo..#.',
-    '.#.oooo.oooo..#.',
-    '.#.oooo.oooo..#.',
-    '.##############.',
-    '................',
-    '................',
-  ],
-  flask: [
-    '................',
-    '.....######.....',
-    '......#..#......',
-    '......#+.#......',
-    '......#..#......',
-    '.....#....#.....',
-    '....#......#....',
-    '...#........#...',
-    '..#..+....+..#..',
-    '..#oooooooooo#..',
-    '.#oooo+ooooooo#.',
-    '.#oooooooo+ooo#.',
-    '.#oooooooooooo#.',
-    '..############..',
-    '................',
+    '..++........++..',
+    '.###........###.',
+    '.###++++++++###.',
+    '.###oooooooo###.',
+    '.###........###.',
+    '..##........##..',
     '................',
   ],
 };
@@ -96,9 +61,7 @@ function toRuns(rows: readonly string[]): PixelRun[] {
 }
 
 const EMBLEM_RUNS = {
-  crate: toRuns(EMBLEM_ART.crate),
-  window: toRuns(EMBLEM_ART.window),
-  flask: toRuns(EMBLEM_ART.flask),
+  fitness: toRuns(EMBLEM_ART.fitness),
 } satisfies Record<ProjectEmblem, PixelRun[]>;
 
 interface HoloEmblemProps {
