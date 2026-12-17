@@ -1,14 +1,48 @@
-import { FileDown, Github, Globe, Lightbulb, Linkedin, Mail, Music, Music2, Volume2, VolumeX } from 'lucide-react';
+import { useEffect, useRef } from 'react';
+import {
+  Check,
+  Code2,
+  FileDown,
+  Github,
+  Globe,
+  Lightbulb,
+  Linkedin,
+  Mail,
+  Music,
+  Music2,
+  Volume2,
+  VolumeX,
+} from 'lucide-react';
 import { switchMusic } from '@/audio/musicControls';
 import { playBoxOpenSfx, playSfx, preloadAtticAudio, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
+import { TECH_INSPECTOR_ID } from '@/components/hud/TechInspector';
 import { profile } from '@/data';
+import { useCopyEmail } from '@/hooks/useCopyEmail';
 import { useI18n } from '@/i18n/useI18n';
-import { usePortfolioStore } from '@/store/usePortfolioStore';
+import { TOTAL_BOXES, usePortfolioStore } from '@/store/usePortfolioStore';
 import type { BoxId } from '@/types/portfolio';
 import { isWebGLAvailable } from '@/utils/webgl';
 
 const BOX_ORDER: BoxId[] = ['education', 'experience', 'projects', 'hobbies'];
 const HUD_PAPER_CREASE_DELAY_MS = 120;
+const ICON_BUTTON = 'rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white';
+
+/** Publishes the header height as `--hud-height` so floating panels (tech inspector) sit right below it. */
+function useHudHeightVar() {
+  const headerRef = useRef<HTMLElement>(null);
+  useEffect(() => {
+    const header = headerRef.current;
+    if (!header || typeof ResizeObserver === 'undefined') return;
+    const root = document.documentElement;
+    const observer = new ResizeObserver(() => root.style.setProperty('--hud-height', `${header.offsetHeight}px`));
+    observer.observe(header);
+    return () => {
+      observer.disconnect();
+      root.style.removeProperty('--hud-height');
+    };
+  }, []);
+  return headerRef;
+}
 
 export function RetroHud() {
   const { locale, toggleLocale, t } = useI18n();
@@ -24,6 +58,11 @@ export function RetroHud() {
   const toggleLight = usePortfolioStore((s) => s.toggleLight);
   const openBox = usePortfolioStore((s) => s.openBox);
   const skipIntro = usePortfolioStore((s) => s.skipIntro);
+  const visitedBoxes = usePortfolioStore((s) => s.visitedBoxes);
+  const techInspectorOpen = usePortfolioStore((s) => s.techInspectorOpen);
+  const toggleTechInspector = usePortfolioStore((s) => s.toggleTechInspector);
+  const { email, copied, copy } = useCopyEmail();
+  const headerRef = useHudHeightVar();
 
   // Without WebGL the 3D attic can't run: no "back to the attic" button that would do nothing (cached probe)
   const canShowToggle = mode === 'game' || isWebGLAvailable();
@@ -36,11 +75,27 @@ export function RetroHud() {
     openBox(boxId);
   };
 
+  const handleCopyEmail = async () => {
+    // No clipboard at all (very old WebView): fall back to the mail client
+    if (!(await copy())) window.location.href = profile.links.email;
+  };
+
+  const progressLabel = t.hud.progress
+    .replace('{count}', String(visitedBoxes.length))
+    .replace('{total}', String(TOTAL_BOXES));
+
   return (
-    <header className="fixed inset-x-0 top-0 z-30 border-b border-stone-800/90 bg-stone-950/90 backdrop-blur-md">
-      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-2 px-3 py-2 sm:px-5">
+    <header
+      ref={headerRef}
+      className="fixed inset-x-0 top-0 z-30 border-b border-stone-800/90 bg-stone-950/90 backdrop-blur-md"
+    >
+      <div className="mx-auto flex max-w-7xl flex-wrap items-center justify-between gap-x-2 gap-y-1.5 px-3 py-2 sm:px-5">
+        {/*
+          Narrow screens: 2 clean rows (brand + mode switch, then every control spread across).
+          From sm up: brand · quick nav · controls · mode switch on a single row.
+        */}
         {/* Brand */}
-        <div className="flex items-center gap-2.5">
+        <div className="order-1 flex items-center gap-2.5">
           <img
             src={profile.avatarUrl}
             alt={profile.name}
@@ -54,51 +109,83 @@ export function RetroHud() {
 
         {/* Quick box navigation (visible in 3D game mode) */}
         {mode === 'game' && (
-          <nav aria-label="Quick box navigation" className="hidden items-center gap-1 lg:flex">
-            {BOX_ORDER.map((boxId) => (
-              <button
-                key={boxId}
-                type="button"
-                onClick={() => handleBoxJump(boxId)}
-                className={`cursor-pointer rounded border px-2.5 py-1 font-pixel text-[10px] transition ${
-                  activeBox === boxId
-                    ? 'border-amber-400 bg-amber-400/20 text-amber-200'
-                    : 'border-stone-800 bg-stone-900/70 text-stone-300 hover:border-stone-600 hover:text-white'
+          <nav aria-label="Quick box navigation" className="order-2 mx-auto hidden items-center gap-1 lg:flex">
+            {BOX_ORDER.map((boxId) => {
+              const visited = visitedBoxes.includes(boxId);
+              return (
+                <button
+                  key={boxId}
+                  type="button"
+                  onClick={() => handleBoxJump(boxId)}
+                  aria-label={visited ? `${t.hud.boxes[boxId]} (${t.boxes.visited})` : undefined}
+                  className={`relative cursor-pointer rounded border px-2.5 py-1 font-pixel text-[10px] transition ${
+                    activeBox === boxId
+                      ? 'border-amber-400 bg-amber-400/20 text-amber-200'
+                      : 'border-stone-800 bg-stone-900/70 text-stone-300 hover:border-stone-600 hover:text-white'
+                  }`}
+                >
+                  {t.hud.boxes[boxId]}
+                  {/* Corner stamp: marks a visited box without widening the bar */}
+                  {visited && (
+                    <span
+                      aria-hidden="true"
+                      className="absolute -top-1.5 -right-1.5 flex h-3 w-3 items-center justify-center rounded-sm bg-emerald-400 text-stone-950"
+                    >
+                      <Check strokeWidth={4} className="h-2 w-2" />
+                    </span>
+                  )}
+                </button>
+              );
+            })}
+            {visitedBoxes.length > 0 && (
+              <span
+                title={progressLabel}
+                aria-label={progressLabel}
+                className={`ml-1 font-mono text-[10px] tabular-nums ${
+                  visitedBoxes.length === TOTAL_BOXES ? 'text-emerald-300' : 'text-stone-500'
                 }`}
               >
-                {t.hud.boxes[boxId]}
-              </button>
-            ))}
+                {visitedBoxes.length}/{TOTAL_BOXES}
+              </span>
+            )}
           </nav>
         )}
 
         {/* Direct contact + controls */}
-        <div className="flex items-center gap-1.5">
-          <a
-            href={profile.links.github}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="GitHub"
-            className="rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
-          >
+        <div className="order-4 flex w-full items-center justify-between sm:order-3 sm:ml-auto sm:w-auto sm:justify-start sm:gap-1.5">
+          <a href={profile.links.github} target="_blank" rel="noreferrer" aria-label="GitHub" className={ICON_BUTTON}>
             <Github className="h-3.5 w-3.5" />
           </a>
-          <a
-            href={profile.links.linkedin}
-            target="_blank"
-            rel="noreferrer"
-            aria-label="LinkedIn"
-            className="rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
-          >
+          <a href={profile.links.linkedin} target="_blank" rel="noreferrer" aria-label="LinkedIn" className={ICON_BUTTON}>
             <Linkedin className="h-3.5 w-3.5" />
           </a>
-          <a
-            href={profile.links.email}
-            aria-label="Email"
-            className="rounded border border-stone-800 p-1.5 text-stone-300 transition hover:border-stone-600 hover:text-white"
-          >
-            <Mail className="h-3.5 w-3.5" />
-          </a>
+          {/* One click copies the address (no empty Mail.app window); the pill confirms it */}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => void handleCopyEmail()}
+              title={t.contact.copyAria.replace('{email}', email)}
+              aria-label={t.contact.copyAria.replace('{email}', email)}
+              className={`cursor-pointer rounded border p-1.5 transition ${
+                copied
+                  ? 'border-emerald-400/60 bg-emerald-400/15 text-emerald-300'
+                  : 'border-stone-800 text-stone-300 hover:border-stone-600 hover:text-white'
+              }`}
+            >
+              {copied ? <Check className="h-3.5 w-3.5" /> : <Mail className="h-3.5 w-3.5" />}
+            </button>
+            <span
+              aria-hidden="true"
+              className={`pointer-events-none absolute top-full left-1/2 mt-1.5 -translate-x-1/2 whitespace-nowrap rounded border border-emerald-400/50 bg-stone-950 px-1.5 py-0.5 font-mono text-[10px] text-emerald-300 shadow-md transition-opacity duration-150 ${
+                copied ? 'opacity-100' : 'opacity-0'
+              }`}
+            >
+              {t.contact.copied}
+            </span>
+            <span role="status" aria-live="polite" className="sr-only">
+              {copied ? t.contact.copiedAnnouncement.replace('{email}', email) : ''}
+            </span>
+          </div>
           <a
             href={profile.links.cv[locale]}
             download
@@ -171,16 +258,34 @@ export function RetroHud() {
             </>
           )}
 
-          {canShowToggle && (
-            <button
-              type="button"
-              onClick={toggleMode}
-              className="cursor-pointer rounded border border-amber-400/60 bg-amber-400/15 px-2.5 py-1 font-pixel text-[10px] text-amber-200 transition hover:bg-amber-400/25"
-            >
-              {mode === 'game' ? t.hud.classicMode : t.hud.gameMode}
-            </button>
-          )}
+          <button
+            type="button"
+            onClick={toggleTechInspector}
+            title={t.hud.techInspector}
+            aria-label={t.hud.techInspector}
+            aria-expanded={techInspectorOpen}
+            aria-controls={TECH_INSPECTOR_ID}
+            className={`cursor-pointer rounded border p-1.5 transition ${
+              techInspectorOpen
+                ? 'border-sky-400/60 bg-sky-400/15 text-sky-300'
+                : 'border-stone-800 text-stone-300 hover:border-stone-600 hover:text-white'
+            }`}
+          >
+            <Code2 className="h-3.5 w-3.5" />
+          </button>
+
         </div>
+
+        {canShowToggle && (
+          <button
+            type="button"
+            onClick={toggleMode}
+            className="order-3 ml-auto cursor-pointer rounded border border-amber-400/60 bg-amber-400/15 px-2.5 py-1 font-pixel text-[10px] text-amber-200 transition hover:bg-amber-400/25 sm:order-4"
+          >
+            <span className="sm:hidden">{mode === 'game' ? t.hud.classicModeShort : t.hud.gameModeShort}</span>
+            <span className="hidden sm:inline">{mode === 'game' ? t.hud.classicMode : t.hud.gameMode}</span>
+          </button>
+        )}
       </div>
     </header>
   );

@@ -1,8 +1,10 @@
 import { profile } from '@/data';
+import { CopyEmailButton } from '@/components/CopyEmailButton';
 import { ClassicFallbackNotice } from '@/components/classic/ClassicFallbackNotice';
 import { ClassicHero } from '@/components/classic/ClassicHero';
 import { EducationSection, ExperienceSection, HobbiesSection, ProjectsSection } from '@/components/classic/ClassicSections';
 import { CLASSIC_ORDER, sectionAnchor } from '@/components/classic/classicNav';
+import { CONTACT_EMAIL } from '@/hooks/useCopyEmail';
 import { useI18n } from '@/i18n/useI18n';
 
 /**
@@ -41,11 +43,16 @@ export function ClassicPortfolio() {
 
       <footer className="space-y-3 border-t border-stone-800 pt-8">
         <h2 className="text-lg font-semibold text-white">{t.classic.contactTitle}</h2>
-        <p className="text-sm text-stone-400">
+        <p className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm text-stone-400">
           <a href={profile.links.email} className="text-amber-200 underline underline-offset-4 hover:text-amber-100">
-            {profile.links.email.replace(/^mailto:/, '')}
+            {CONTACT_EMAIL}
           </a>
-          {' · '}
+          <CopyEmailButton
+            label={t.contact.copy}
+            className="inline-flex cursor-pointer items-center gap-1 rounded border border-stone-700 px-1.5 py-0.5 font-mono text-[11px] text-stone-300 transition hover:border-stone-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300"
+            copiedClassName="border-emerald-500/60! text-emerald-300!"
+          />
+          <span aria-hidden="true">·</span>
           <a href={profile.links.cv[locale]} download className="text-amber-200 underline underline-offset-4 hover:text-amber-100">
             {t.papers.downloadCv}
           </a>

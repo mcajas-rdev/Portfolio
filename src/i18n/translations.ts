@@ -4,6 +4,9 @@ export interface UiDictionary {
   hud: {
     classicMode: string;
     gameMode: string;
+    /** Narrow screens (< 640 px): the same switches, short enough to share the brand row. */
+    classicModeShort: string;
+    gameModeShort: string;
     soundOn: string;
     soundOff: string;
     lightToggle: string;
@@ -13,6 +16,51 @@ export interface UiDictionary {
     musicPause: string;
     downloadCv: string;
     boxes: Record<BoxId, string>;
+    /** Uses `{count}` and `{total}` placeholders. */
+    progress: string;
+    techInspector: string;
+  };
+  /** One-click copy of the contact email (HUD, Classic Mode, closing card). */
+  contact: {
+    copy: string;
+    copyEmail: string;
+    copied: string;
+    /** Uses the `{email}` placeholder. */
+    copyAria: string;
+    /** Screen-reader announcement; uses the `{email}` placeholder. */
+    copiedAnnouncement: string;
+  };
+  /** Contact card after the 4/4 tour of the attic. */
+  celebration: {
+    title: string;
+    body: string;
+    linkedin: string;
+    cv: string;
+    close: string;
+  };
+  /** "Under the hood" technical inspector. */
+  inspector: {
+    title: string;
+    subtitle3d: string;
+    subtitleClassic: string;
+    live: string;
+    resting: string;
+    restingHint: string;
+    loading: string;
+    drawCalls: string;
+    triangles: string;
+    gpuMemory: string;
+    fps: string;
+    facts3d: readonly (readonly [string, string])[];
+    threeLoaded: string;
+    audioLoaded: string;
+    /** Shown next to a non-zero size when the visitor opened the 3D attic before Classic Mode. */
+    sinceVisit: string;
+    bilingualData: string;
+    bilingualValue: string;
+    measuredNote: string;
+    repo: string;
+    close: string;
   };
   radio: {
     stateOn: string;
@@ -46,9 +94,12 @@ export interface UiDictionary {
     lightOff: string;
     musicOn: string;
     musicOff: string;
+    /** After the 4th box is closed (4/4 explored). */
+    explored: string;
   };
   boxes: {
     close: string;
+    visited: string;
     interactPrompt: string;
     educationSubtitle: string;
     experienceSubtitle: string;
@@ -126,6 +177,8 @@ export const translations: Record<Locale, UiDictionary> = {
     hud: {
       classicMode: '¿Con prisa? Modo clásico',
       gameMode: 'Volver al desván 3D',
+      classicModeShort: 'Modo clásico',
+      gameModeShort: 'Desván 3D',
       soundOn: 'Sonido ON',
       soundOff: 'Sonido OFF',
       lightToggle: 'Luz del desván',
@@ -139,6 +192,49 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: '3. Proyectos',
         hobbies: '4. Personal',
       },
+      progress: '{count}/{total} cajas exploradas',
+      techInspector: 'Bajo el capó: inspector técnico (tecla I)',
+    },
+    contact: {
+      copy: 'Copiar',
+      copyEmail: 'Copiar email',
+      copied: '¡Copiado!',
+      copyAria: 'Copiar el email {email}',
+      copiedAnnouncement: 'Email {email} copiado al portapapeles',
+    },
+    celebration: {
+      title: '¡Has explorado todo el desván!',
+      body: 'Si encajo en tu equipo, escríbeme: respondo rápido.',
+      linkedin: 'LinkedIn',
+      cv: 'CV (PDF)',
+      close: 'Cerrar',
+    },
+    inspector: {
+      title: 'Bajo el capó',
+      subtitle3d: 'Métricas reales de este render',
+      subtitleClassic: 'Lo que esta página no ha descargado',
+      live: 'En vivo',
+      resting: 'En reposo',
+      restingHint: 'Con una caja abierta el desván deja de renderizar: 0 draw calls.',
+      loading: 'Cargando la escena 3D…',
+      drawCalls: 'Draw calls',
+      triangles: 'Triángulos',
+      gpuMemory: 'Geometrías / texturas GPU',
+      fps: 'FPS',
+      facts3d: [
+        ['Assets 3D externos', '0 KB · voxel procedural'],
+        ['Colisiones', 'AABB propio, sin motor de físicas'],
+        ['Audio', 'Web Audio + Foley lazy (solo con sonido)'],
+        ['Modo Clásico', '0 KB de Three.js'],
+      ],
+      threeLoaded: 'Three.js / WebGL cargados',
+      audioLoaded: 'Audio descargado',
+      sinceVisit: 'del desván visitado antes',
+      bilingualData: 'Datos bilingües',
+      bilingualValue: 'Fuente única ES/EN',
+      measuredNote: 'Medido en vivo con Resource Timing durante esta visita.',
+      repo: 'Ver el código en GitHub',
+      close: 'Cerrar inspector',
     },
     radio: {
       stateOn: '♪ Radio · ON',
@@ -173,9 +269,11 @@ export const translations: Record<Locale, UiDictionary> = {
       lightOff: 'Modo noche: ideal para depurar.',
       musicOn: '♪ Mi vals para programar.',
       musicOff: 'Silencio. Modo concentración.',
+      explored: '¡Las 4 cajas abiertas! Gracias por pasarte.',
     },
     boxes: {
       close: 'Cerrar caja',
+      visited: 'Visitada',
       interactPrompt: '[E] Abrir',
       educationSubtitle: 'Formación académica y certificaciones',
       experienceSubtitle: 'Trayectoria profesional en ingeniería de software',
@@ -252,6 +350,8 @@ export const translations: Record<Locale, UiDictionary> = {
     hud: {
       classicMode: 'In a rush? Classic mode',
       gameMode: 'Back to 3D Attic',
+      classicModeShort: 'Classic mode',
+      gameModeShort: '3D attic',
       soundOn: 'Sound ON',
       soundOff: 'Sound OFF',
       lightToggle: 'Attic light',
@@ -265,6 +365,49 @@ export const translations: Record<Locale, UiDictionary> = {
         projects: '3. Projects',
         hobbies: '4. Personal',
       },
+      progress: '{count}/{total} boxes explored',
+      techInspector: 'Under the hood: tech inspector (I key)',
+    },
+    contact: {
+      copy: 'Copy',
+      copyEmail: 'Copy email',
+      copied: 'Copied!',
+      copyAria: 'Copy the email {email}',
+      copiedAnnouncement: 'Email {email} copied to the clipboard',
+    },
+    celebration: {
+      title: 'You explored the whole attic!',
+      body: "If I'd fit your team, drop me a line: I reply fast.",
+      linkedin: 'LinkedIn',
+      cv: 'CV (PDF)',
+      close: 'Close',
+    },
+    inspector: {
+      title: 'Under the hood',
+      subtitle3d: 'Real metrics from this render',
+      subtitleClassic: "What this page didn't download",
+      live: 'Live',
+      resting: 'At rest',
+      restingHint: 'With a box open the attic stops rendering: 0 draw calls.',
+      loading: 'Loading the 3D scene…',
+      drawCalls: 'Draw calls',
+      triangles: 'Triangles',
+      gpuMemory: 'GPU geometries / textures',
+      fps: 'FPS',
+      facts3d: [
+        ['External 3D assets', '0 KB · procedural voxels'],
+        ['Collisions', 'Custom AABB, no physics engine'],
+        ['Audio', 'Web Audio + lazy Foley (only with sound on)'],
+        ['Classic Mode', '0 KB of Three.js'],
+      ],
+      threeLoaded: 'Three.js / WebGL loaded',
+      audioLoaded: 'Audio downloaded',
+      sinceVisit: 'from the attic visited earlier',
+      bilingualData: 'Bilingual data',
+      bilingualValue: 'Single ES/EN source',
+      measuredNote: 'Measured live with Resource Timing during this visit.',
+      repo: 'View the code on GitHub',
+      close: 'Close inspector',
     },
     radio: {
       stateOn: '♪ Radio · ON',
@@ -299,9 +442,11 @@ export const translations: Record<Locale, UiDictionary> = {
       lightOff: 'Night mode: perfect for debugging.',
       musicOn: '♪ My coding waltz is back.',
       musicOff: 'Quiet now. Focus mode.',
+      explored: 'All 4 boxes opened! Thanks for visiting.',
     },
     boxes: {
       close: 'Close box',
+      visited: 'Visited',
       interactPrompt: '[E] Open',
       educationSubtitle: 'Academic background & certifications',
       experienceSubtitle: 'Software engineering career timeline',

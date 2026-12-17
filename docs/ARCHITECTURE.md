@@ -9,12 +9,15 @@ Este documento detalla cómo está diseñada la aplicación internamente para co
 ```text
 App.tsx
  ├── RetroHud (siempre montado, ligero; botón de luz bloqueado hasta introPhase === 'ready')
+ ├── TechInspector "</>" (DOM puro; lee utils/sceneTelemetry, nunca three)
  ├── mode === 'classic'  --> ClassicPortfolio (0 KB de Three.js descargados)
  │                            └── ClassicFallbackNotice (aviso si se llegó por fallback)
  └── mode === 'game'     --> WebGLErrorBoundary  (error de Canvas/chunk → Clásico + aviso 'crashed')
                               └── React.lazy(() => import('@/scene/AtticExperience'))
                                    ├── three-core / r3f-vendor (chunks separados)
                                    ├── IntroOverlay (pantalla de entrada + "Saltar intro")
+                                   ├── SceneTelemetryBridge (único escritor de sceneTelemetry)
+                                   ├── ExplorationCompleteToast (tarjeta CTA tras el 4/4)
                                    └── capa DOM estable para las etiquetas <Html>
                              BoxOverlayHost (DOM/React sobre el Canvas: Papers / CRT / RPG)
 ```
@@ -23,6 +26,16 @@ App.tsx
 - **Modo inicial** (`getInitialMode()` en el store): `/?mode=classic` → Clásico; `prefers-reduced-motion: reduce` → Clásico; **sin WebGL** (`isWebGLAvailable()`, sonda cacheada en [`src/utils/webgl.ts`](../src/utils/webgl.ts)) → Clásico con `classicFallback = 'unsupported'`; si no, juego. En los dos primeros casos ni siquiera se sondea WebGL, y en los tres el navegador **no descarga Three.js**.
 - `setMode('game')` pasa por `resolveMode()`: sin WebGL se queda en Clásico. R3F relanza al árbol de React los errores del `<Canvas>` (p. ej. al crear el contexto), así que el `WebGLErrorBoundary` los captura junto con fallos de carga del chunk lazy.
 - Cuando se abre una caja (`activeBox !== null`), el `<Canvas>` cambia su `frameloop` a `'demand'`: solo se renderiza mientras algún muelle o prop llama a `invalidate()`. En reposo con el panel abierto se miden **0 draw calls WebGL**.
+
+### Inspector técnico "Bajo el capó" (`</>` o tecla `I`)
+- [`src/utils/sceneTelemetry.ts`](../src/utils/sceneTelemetry.ts) es TypeScript puro (sin `three` ni `@react-three/*`): un store observable mínimo (`getTelemetrySnapshot` / `subscribeTelemetry` / `publishTelemetry` / `resetTelemetry`) que el HUD consume con `useSyncExternalStore`. Así el panel vive en el chunk de entrada sin arrastrar Three.js al Modo Clásico.
+- [`SceneTelemetryBridge`](../src/scene/SceneTelemetryBridge.tsx), dentro del `<Canvas>` lazy, es el único escritor. Con el inspector cerrado su `useFrame` retorna al instante (coste 0). Abierto, desactiva `renderer.info.autoReset` y resetea él una vez por frame: three limpia los contadores **después** del pase de sombras, así que con el reset automático faltarían esas draw calls. Publica draw calls, triángulos, geometrías/texturas GPU y FPS como máximo cada 400 ms, nunca llama a `invalidate()` y al desmontarse restaura `autoReset` y llama a `resetTelemetry()`.
+- Con una caja abierta el frameloop descansa y no hay publicaciones: el panel lo muestra como **En reposo · 0 draw calls**. En Modo Clásico mide con Resource Timing los bytes reales de `three-core` / `r3f-vendor` / `AtticExperience` y de `/audio/` descargados en la visita (0 KB salvo que antes se entrara al desván).
+
+### Progreso 4/4 y celebración
+- `visitedBoxes` se rellena en `openBox` / `finishOpenBox`. `celebrationTriggered` solo se activa dentro de `closeBox` (modo juego, intro lista, 4 cajas visitadas, una única vez): nunca con el 4.º modal aún abierto.
+- [`AtticCelebration`](../src/scene/AtticCelebration.tsx): un `InstancedMesh` de 32 piezas de confeti, oculto en reposo (0 draw calls; +1 durante ~2,6 s), con un `Object3D` reutilizado y sin partículas con `prefers-reduced-motion`. Suena el `fanfare` de `sfx.ts`, el bocadillo da las gracias y aparece la tarjeta CTA (copiar email, LinkedIn, CV), cerrable con `×` o `Escape`.
+- Copiar email ([`useCopyEmail`](../src/hooks/useCopyEmail.ts)): `navigator.clipboard.writeText` con fallback a `textarea` oculto + `execCommand('copy')`; la dirección sale de `profile.links.email`. El HUD copia en 1 clic (pill "¡Copiado!"); el Modo Clásico mantiene el `mailto:` con un botón de copiar al lado.
 
 ### Intro en primera persona ([`src/scene/intro/`](../src/scene/intro/))
 - `introTimeline.ts` define la coreografía (~4,15 s: `entering` 2,05 s → `pulling` 0,85 s → `transition` 1,25 s) como funciones puras del tiempo, derivadas de `TRAPDOOR_LAYOUT`, `ATTIC_SPAWN_POINT` y la posición de la bombilla (sin coordenadas mágicas).
@@ -123,7 +136,7 @@ Implementado en [`src/audio/sfx.ts`](../src/audio/sfx.ts):
 | :--- | :--- | :--- | :--- |
 | **Carga inicial / Modo Clásico (JS + CSS gzip)** | lo mínimo posible | **~130 KB** (`react-vendor` 71 + `motion-vendor` 28 + `index` 20 + CSS 11) | Escena 3D detrás de `React.lazy`; `index.html` solo precarga `react-vendor` y `motion-vendor` |
 | **Escena 3D (lazy, gzip)** | solo bajo demanda | **~256 KB** (`three-core` 178 + `r3f-vendor` 60 + `AtticExperience` 20) | Chunks separados con `manualChunks`; nunca se piden en Clásico |
-| **Draw calls en el Desván 3D** | `< 80` | **59** día / **60** noche en escritorio (+1 con el marcador de destino) · **52** en móvil · **0** en reposo con el panel abierto | `InstancedMesh`, materiales compartidos, geometría voxel fusionada por material, props de caja de 1 draw call y `frameloop="demand"` |
+| **Draw calls en el Desván 3D** | `< 80` | **58–59** día / **60** noche en escritorio (+1 con el marcador de destino, +1 durante el confeti) · **52–53** en móvil · **0** en reposo con el panel abierto (visible en vivo en el inspector `</>`) | `InstancedMesh`, materiales compartidos, geometría voxel fusionada por material, props de caja de 1 draw call y `frameloop="demand"` |
 | **Pixel Ratio (`dpr`)** | `[1, 2]` máx. | — | Evita renderizar a 3x/4x en móviles Retina |
 | **Shadow Map** | `1024×1024` | 1 pase | Una sola `SpotLight` con sombra en la bombilla del desván |
 | **Modelos `.glb`** | `5–30 KB` c/u | 0 modelos | Todo es geometría procedural; si se añaden, `gltfpack -cc -d -mi` (ver [`ASSETS_PIPELINE.md`](ASSETS_PIPELINE.md)) |

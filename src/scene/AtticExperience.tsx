@@ -2,6 +2,7 @@ import { useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
 import { useBackgroundMusic } from '@/audio/useBackgroundMusic';
+import { ExplorationCompleteToast } from '@/components/hud/ExplorationCompleteToast';
 import { IntroEntryScreen, SkipIntroButton } from '@/components/intro/IntroOverlay';
 import { COARSE_POINTER_QUERY, useMediaQuery } from '@/hooks/useMediaQuery';
 import { useI18n } from '@/i18n/useI18n';
@@ -11,6 +12,7 @@ import { CameraRig } from '@/scene/CameraRig';
 import { IntroDirector } from '@/scene/intro/IntroDirector';
 import type { IntroClock } from '@/scene/intro/introTimeline';
 import { PaperPlayer } from '@/scene/PaperPlayer';
+import { SceneTelemetryBridge } from '@/scene/SceneTelemetryBridge';
 import { ATTIC_SPAWN_POINT } from '@/scene/physics/aabb';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
@@ -44,12 +46,15 @@ export default function AtticExperience() {
         <IntroDirector clock={introClock} />
         <PaperPlayer playerPosRef={playerPosRef} introClock={introClock} labelLayer={labelLayerRef} />
         <CameraRig playerPosRef={playerPosRef} introClock={introClock} />
+        <SceneTelemetryBridge />
       </Canvas>
       <div ref={labelLayerRef} className="pointer-events-none absolute inset-0 overflow-hidden" />
 
       {/* ~3.9 s first-person intro: climb the stairwell, tug the bulb cord, glide to 3rd person */}
       {introPhase === 'dark' && <IntroEntryScreen />}
       {cinematicPlaying && <SkipIntroButton />}
+
+      <ExplorationCompleteToast />
 
       {/* Subtle bottom controls hint once lit: keys + mouse on desktop, taps only on touch screens */}
       {introPhase === 'ready' && !activeBox && (

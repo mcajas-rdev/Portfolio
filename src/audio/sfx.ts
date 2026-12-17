@@ -11,7 +11,8 @@ export type SfxName =
   | 'trapdoor'
   | 'stairCreak'
   | 'cassette'
-  | 'paperCrease';
+  | 'paperCrease'
+  | 'fanfare';
 
 let audioCtx: AudioContext | null = null;
 
@@ -160,6 +161,49 @@ function playSampleSoon(ctx: AudioContext, name: SampleName, rate = 1): void {
 }
 
 // ---------------------------------------------------------------------------
+// 4/4 fanfare: a short square-wave arpeggio (C5 E5 G5 → held C6) with a triangle bass under it
+// ---------------------------------------------------------------------------
+
+const FANFARE_NOTES: readonly { freq: number; at: number; length: number }[] = [
+  { freq: 523.25, at: 0, length: 0.08 },
+  { freq: 659.25, at: 0.075, length: 0.08 },
+  { freq: 783.99, at: 0.15, length: 0.08 },
+  { freq: 1046.5, at: 0.225, length: 0.225 },
+];
+/** Below the chest Foley and well under the waltz peak, so it never clips when they overlap. */
+const FANFARE_GAIN = 0.045;
+
+function playFanfare(ctx: AudioContext): void {
+  const now = ctx.currentTime;
+  for (const { freq, at, length } of FANFARE_NOTES) {
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+    osc.type = 'square';
+    osc.frequency.setValueAtTime(freq, now + at);
+    gain.gain.setValueAtTime(0, now + at);
+    gain.gain.linearRampToValueAtTime(FANFARE_GAIN, now + at + 0.005);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + at + length);
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+    osc.start(now + at);
+    osc.stop(now + at + length + 0.01);
+    releaseOnEnd(osc, [gain]);
+  }
+  const bass = ctx.createOscillator();
+  const bassGain = ctx.createGain();
+  bass.type = 'triangle';
+  bass.frequency.setValueAtTime(130.81, now);
+  bass.frequency.setValueAtTime(196, now + 0.225);
+  bassGain.gain.setValueAtTime(0.06, now);
+  bassGain.gain.exponentialRampToValueAtTime(0.001, now + 0.45);
+  bass.connect(bassGain);
+  bassGain.connect(ctx.destination);
+  bass.start(now);
+  bass.stop(now + 0.46);
+  releaseOnEnd(bass, [bassGain]);
+}
+
+// ---------------------------------------------------------------------------
 // Box opening choreography: chest at t = 0, paper unfolding a beat later (Education / Experience)
 // ---------------------------------------------------------------------------
 
@@ -217,6 +261,10 @@ export function playSfx(name: SfxName, variation = 0): void {
   }
   if (name === 'paperCrease') {
     playSample(ctx, 'paperCrease');
+    return;
+  }
+  if (name === 'fanfare') {
+    playFanfare(ctx);
     return;
   }
   // Real chest creak once decoded; until then the short chiptune arpeggio below
