@@ -4,19 +4,24 @@ import { ATTIC_SPAWN_POINT, TRAPDOOR_LAYOUT } from '@/scene/physics/aabb';
 import type { IntroPhase } from '@/types/portfolio';
 
 /**
- * First-person intro choreography (~3.5 s), as pure functions of the phase-local time.
+ * First-person intro choreography (~3.9 s), as pure functions of the phase-local time.
  * Every pose derives from TRAPDOOR_LAYOUT, ATTIC_SPAWN_POINT and the bulb layout: no magic coordinates.
  */
 export const INTRO_TIMING = {
-  /** Phase durations in seconds (1.4 + 0.85 + 1.25 = 3.5). */
-  entering: 1.4,
+  /** Phase durations in seconds (1.76 + 0.85 + 1.25 = 3.86). */
+  entering: 1.76,
   pulling: 0.85,
   transition: 1.25,
-  /** Short breath on the lower tread while the hatch is pushed open. */
-  climbStart: 0.14,
+  /**
+   * Pause on the lower tread while the pushed hatch falls (slam at 0.42 s), rebounds off the floor
+   * (≈ 0.64 s, see AtticTrapdoor) and settles: the climb starts only then, so every sound stays clear.
+   */
+  climbStart: 0.62,
   /** The visitor pushes the propped hatch; it falls open over `hatchFall` seconds. */
   hatchPushAt: 0.04,
   hatchFall: 0.38,
+  /** Fraction of each step at which the foot lands on the next tread (its `stairCreak` cue). */
+  footLanding: 0.78,
   /** Camera reaches the cord close-up, then tugs it. */
   pullApproach: 0.35,
   cordPullAt: 0.4,
@@ -61,10 +66,10 @@ const SPAWN_LOOK = new THREE.Vector3(...ATTIC_SPAWN_POINT.lookAt);
 const RING = new THREE.Vector3(...BULB_RING_POSITION);
 const PULL_EYE = RING.clone().add(new THREE.Vector3(...PULL_EYE_OFFSET));
 
-/** Start time of every creaky step (one `stairCreak` each). */
+/** Foot-landing time of every creaky step (one `stairCreak` each): ≈ 0.92 / 1.30 / 1.68 s. */
 export const STEP_CUES: readonly number[] = Array.from(
   { length: CLIMB_STEPS },
-  (_, i) => INTRO_TIMING.climbStart + i * STEP_DURATION,
+  (_, i) => INTRO_TIMING.climbStart + (i + INTRO_TIMING.footLanding) * STEP_DURATION,
 );
 
 const clamp01 = (v: number) => THREE.MathUtils.clamp(v, 0, 1);

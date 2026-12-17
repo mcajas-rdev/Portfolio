@@ -1,6 +1,7 @@
 import { useRef } from 'react';
 import { Canvas } from '@react-three/fiber';
 import * as THREE from 'three';
+import { useBackgroundMusic } from '@/audio/useBackgroundMusic';
 import { IntroEntryScreen, SkipIntroButton } from '@/components/intro/IntroOverlay';
 import { useI18n } from '@/i18n/useI18n';
 import { AtticRoom } from '@/scene/AtticRoom';
@@ -25,6 +26,7 @@ export default function AtticExperience() {
   const introPhase = usePortfolioStore((s) => s.introPhase);
   const activeBox = usePortfolioStore((s) => s.activeBox);
   const cinematicPlaying = introPhase === 'entering' || introPhase === 'pulling' || introPhase === 'transition';
+  useBackgroundMusic();
 
   return (
     <div className="relative h-full w-full overflow-hidden bg-stone-950">
@@ -43,7 +45,7 @@ export default function AtticExperience() {
       </Canvas>
       <div ref={labelLayerRef} className="pointer-events-none absolute inset-0 overflow-hidden" />
 
-      {/* ~3.5 s first-person intro: climb the stairwell, tug the bulb cord, glide to 3rd person */}
+      {/* ~3.9 s first-person intro: climb the stairwell, tug the bulb cord, glide to 3rd person */}
       {introPhase === 'dark' && <IntroEntryScreen />}
       {cinematicPlaying && <SkipIntroButton />}
 

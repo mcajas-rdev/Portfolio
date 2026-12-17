@@ -115,7 +115,7 @@ export const translations: Record<Locale, UiDictionary> = {
     intro: {
       enterAttic: 'Entrar al desván',
       retroSound: 'Sonido retro',
-      soundHint: 'Trampilla, escaleras que crujen y el clic de la bombilla',
+      soundHint: 'Trampilla, escaleras que crujen y música ambiente suave',
       soundStateOn: 'ON',
       soundStateOff: 'OFF',
       skipIntro: 'Saltar intro (ESC)',
@@ -215,7 +215,7 @@ export const translations: Record<Locale, UiDictionary> = {
     intro: {
       enterAttic: 'Enter the attic',
       retroSound: 'Retro sound',
-      soundHint: 'Trapdoor, creaky stairs and the bulb click',
+      soundHint: 'Trapdoor, creaky stairs and soft ambient music',
       soundStateOn: 'ON',
       soundStateOff: 'OFF',
       skipIntro: 'Skip intro (ESC)',
