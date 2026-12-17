@@ -1,5 +1,5 @@
 import { useEffect } from 'react';
-import { playSfx, unlockAudio } from '@/audio/sfx';
+import { playSfx, preloadIntroAudio, unlockAudio } from '@/audio/sfx';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
@@ -27,11 +27,17 @@ export function IntroEntryScreen() {
       skipIntro();
       return;
     }
+    // Sound already on: make sure the wood samples are (being) decoded before the first tread
+    if (soundEnabled) preloadIntroAudio();
     startIntro();
   };
 
   const handleSoundToggle = () => {
-    if (!soundEnabled) unlockAudio();
+    if (!soundEnabled) {
+      unlockAudio();
+      // Muted / Classic visits never download public/audio/: fetch only once sound is switched on
+      preloadIntroAudio();
+    }
     toggleSound();
   };
 

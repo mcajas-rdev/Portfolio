@@ -8,8 +8,8 @@ interface IntroDirectorProps {
   clock: RefObject<IntroClock>;
 }
 
-/** Each tread creaks at its own pitch (low → high → mid), clearly distinct from one another. */
-const CREAK_VARIATION = [-0.75, 0.55, -0.1] as const;
+/** Each tread plays the creak at its own rate (×0.94 → ×1.06 → ×0.99), so no two sound alike. */
+const CREAK_VARIATION = [-0.75, 0.75, -0.125] as const;
 
 /** Runs before the camera / player callbacks so they read this frame's clock. */
 const DIRECTOR_PRIORITY = -1;
