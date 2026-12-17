@@ -17,6 +17,8 @@ export type IntroPhase = 'dark' | 'entering' | 'pulling' | 'transition' | 'ready
 
 export interface ProfileLinks {
   github: string;
+  /** Source code of this very portfolio (tech inspector). */
+  repo: string;
   linkedin: string;
   email: string;
   cv: Record<Locale, string>;

@@ -92,6 +92,7 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
   const nearbyBox = usePortfolioStore((s) => s.nearbyBox);
   const openingBox = usePortfolioStore((s) => s.openingBox);
   const introReady = usePortfolioStore((s) => s.introPhase === 'ready');
+  const visited = usePortfolioStore((s) => s.visitedBoxes.includes(id));
   const isHighlighted = hoveredBox === id || nearbyBox === id;
   const labelVisible = introReady && !activeBox && !openingBox;
 
@@ -349,6 +350,12 @@ export function AtticBox({ id, position, accentColor, kit, textures, labelLayer 
               : 'border-stone-700/80 bg-stone-950/80 text-stone-200'
           }`}
         >
+          {/* Discreet progress stamp once this crate has been opened */}
+          {visited && (
+            <span className="mr-1 text-emerald-400" aria-label={t.boxes.visited}>
+              ✓
+            </span>
+          )}
           {t.hud.boxes[id]}
           {nearbyBox === id ? ` · ${t.boxes.interactPrompt}` : ''}
         </button>

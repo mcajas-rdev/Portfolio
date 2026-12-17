@@ -1,12 +1,15 @@
 import { ArrowUpRight, FileDown, Github, Linkedin, Mail, MapPin } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { CopyEmailButton } from '@/components/CopyEmailButton';
 import { profile } from '@/data';
+import { CONTACT_EMAIL } from '@/hooks/useCopyEmail';
 import { useI18n } from '@/i18n/useI18n';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 import { isWebGLAvailable } from '@/utils/webgl';
 
-const CONTACT_LINK =
-  'inline-flex items-center gap-1.5 rounded-md border border-stone-700 bg-stone-900/60 px-3 py-2 font-mono text-xs text-stone-200 transition hover:border-stone-500 hover:text-white focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const CONTACT_BASE =
+  'inline-flex items-center gap-1.5 border px-3 py-2 font-mono text-xs transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-amber-300';
+const CONTACT_LINK = `${CONTACT_BASE} rounded-md border-stone-700 bg-stone-900/60 text-stone-200 hover:border-stone-500 hover:text-white`;
 
 function ContactLink({ href, icon, children }: { href: string; icon: ReactNode; children: ReactNode }) {
   const external = href.startsWith('http');
@@ -22,7 +25,6 @@ function ContactLink({ href, icon, children }: { href: string; icon: ReactNode; 
 export function ClassicHero() {
   const { locale, t, pick } = useI18n();
   const setMode = usePortfolioStore((s) => s.setMode);
-  const email = profile.links.email.replace(/^mailto:/, '');
 
   return (
     <header className="grid gap-8 border-b border-stone-800 pb-10 sm:grid-cols-[auto_1fr] sm:items-center">
@@ -62,9 +64,21 @@ export function ClassicHero() {
           <ContactLink href={profile.links.linkedin} icon={<Linkedin aria-hidden="true" className="h-3.5 w-3.5" />}>
             LinkedIn
           </ContactLink>
-          <ContactLink href={profile.links.email} icon={<Mail aria-hidden="true" className="h-3.5 w-3.5" />}>
-            {email}
-          </ContactLink>
+          {/* mailto for desktop mail clients, plus a one-click copy right next to it */}
+          <span className="inline-flex">
+            <a
+              href={profile.links.email}
+              className={`${CONTACT_BASE} rounded-l-md border-stone-700 bg-stone-900/60 text-stone-200 hover:border-stone-500 hover:text-white`}
+            >
+              <Mail aria-hidden="true" className="h-3.5 w-3.5" />
+              {CONTACT_EMAIL}
+            </a>
+            <CopyEmailButton
+              label={t.contact.copy}
+              className={`${CONTACT_BASE} -ml-px cursor-pointer rounded-r-md border-stone-700 bg-stone-900 text-amber-200 hover:border-stone-500 hover:text-amber-100`}
+              copiedClassName="border-emerald-500/60! text-emerald-300!"
+            />
+          </span>
         </nav>
 
         {/* Hidden without WebGL: the 3D attic can't run on this device (cached probe) */}

@@ -28,6 +28,14 @@ export interface PortfolioState {
   introReplayCount: number;
   /** Increments on every tap / click on the character (its speech bubble picks the next line). */
   playerPokeCount: number;
+  /** Boxes opened at least once this visit (no duplicates, in discovery order). */
+  visitedBoxes: BoxId[];
+  /** Set once, when the 4th discovered box is closed back into the attic (never under an open modal). */
+  celebrationTriggered: boolean;
+  /** The "you explored everything" contact card was closed (× / Escape). */
+  celebrationDismissed: boolean;
+  /** "Under the hood" technical inspector panel (works in 3D and Classic Mode). */
+  techInspectorOpen: boolean;
 
   /** Switching to 'game' is ignored (with a notice) when the device has no WebGL. */
   setMode: (mode: PortfolioMode) => void;
@@ -67,7 +75,12 @@ export interface PortfolioState {
   /** Trapdoor click: replays the first-person entry from the stairs (attic ready, no box open). */
   replayIntro: () => void;
   pokePlayer: () => void;
+  dismissCelebration: () => void;
+  toggleTechInspector: () => void;
+  setTechInspectorOpen: (open: boolean) => void;
 }
+
+export const TOTAL_BOXES = 4;
 
 const NEXT_INTRO_PHASE: Record<IntroPhase, IntroPhase> = {
   dark: 'entering',
@@ -102,6 +115,23 @@ function resolveMode(requested: PortfolioMode): Pick<PortfolioState, 'mode'> & P
   return { mode: requested, ...CLEAR_BOXES };
 }
 
+function withVisited(visited: BoxId[], box: BoxId): BoxId[] {
+  return visited.includes(box) ? visited : [...visited, box];
+}
+
+/**
+ * Closing a box back into the lit 3D attic: if that completed the 4/4 tour, fire the celebration
+ * exactly once. Deliberately evaluated on close only, never while the 4th overlay is still up.
+ */
+function closePatch(state: PortfolioState): Partial<PortfolioState> {
+  const completes =
+    state.mode === 'game' &&
+    state.introPhase === 'ready' &&
+    state.visitedBoxes.length === TOTAL_BOXES &&
+    !state.celebrationTriggered;
+  return completes ? { ...CLEAR_BOXES, celebrationTriggered: true } : CLEAR_BOXES;
+}
+
 /** Pressing play while everything is muted switches the radio on (sound + music) instead of toggling. */
 function nextMusicState(state: PortfolioState): Pick<PortfolioState, 'soundEnabled' | 'musicEnabled'> {
   return state.soundEnabled
@@ -126,6 +156,10 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   walkTargetPoint: null,
   introReplayCount: 0,
   playerPokeCount: 0,
+  visitedBoxes: [],
+  celebrationTriggered: false,
+  celebrationDismissed: false,
+  techInspectorOpen: false,
 
   setMode: (mode) => set(resolveMode(mode)),
   toggleMode: () => set((state) => resolveMode(state.mode === 'game' ? 'classic' : 'game')),
@@ -160,11 +194,22 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
   toggleMusic: () => set(nextMusicState),
   pressRadio: () => set((state) => ({ ...nextMusicState(state), radioClickCount: state.radioClickCount + 1 })),
 
-  openBox: (activeBox) => set({ activeBox, openingBox: null, walkTargetBox: null, walkTargetPoint: null }),
+  openBox: (activeBox) =>
+    set((state) => ({
+      activeBox,
+      openingBox: null,
+      walkTargetBox: null,
+      walkTargetPoint: null,
+      visitedBoxes: withVisited(state.visitedBoxes, activeBox),
+    })),
   beginOpenBox: (openingBox) => set({ openingBox, walkTargetBox: null, walkTargetPoint: null }),
   finishOpenBox: () =>
-    set((state) => (state.openingBox ? { activeBox: state.openingBox, openingBox: null } : {})),
-  closeBox: () => set(CLEAR_BOXES),
+    set((state) =>
+      state.openingBox
+        ? { activeBox: state.openingBox, openingBox: null, visitedBoxes: withVisited(state.visitedBoxes, state.openingBox) }
+        : {},
+    ),
+  closeBox: () => set(closePatch),
   setHoveredBox: (hoveredBox) => set({ hoveredBox }),
   setNearbyBox: (nearbyBox) => set({ nearbyBox }),
   requestWalkToBox: (walkTargetBox) => set({ walkTargetBox, walkTargetPoint: null }),
@@ -183,4 +228,7 @@ export const usePortfolioStore = create<PortfolioState>((set) => ({
       };
     }),
   pokePlayer: () => set((state) => ({ playerPokeCount: state.playerPokeCount + 1 })),
+  dismissCelebration: () => set({ celebrationDismissed: true }),
+  toggleTechInspector: () => set((state) => ({ techInspectorOpen: !state.techInspectorOpen })),
+  setTechInspectorOpen: (techInspectorOpen) => set({ techInspectorOpen }),
 }));

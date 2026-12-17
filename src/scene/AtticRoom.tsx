@@ -9,6 +9,7 @@ import { AtticLighting } from '@/scene/AtticLighting';
 import { AtticRadio } from '@/scene/AtticRadio';
 import { AtticTrapdoor } from '@/scene/AtticTrapdoor';
 import { AtticWindow } from '@/scene/AtticWindow';
+import { AtticCelebration } from '@/scene/AtticCelebration';
 import { WalkMarker } from '@/scene/WalkMarker';
 import { createAtticShell } from '@/scene/geometry/atticShell';
 import { createCrateKit } from '@/scene/geometry/crateKit';
@@ -74,6 +75,7 @@ export function AtticRoom({ labelLayer }: AtticRoomProps) {
 
       <AtticTrapdoor textures={textures} labelLayer={labelLayer} />
       <WalkMarker />
+      <AtticCelebration />
       <AtticWindow textures={textures} lightLevel={lightLevel} />
       <AtticDecor textures={textures} />
       {/* Interactive boombox on the workbench: the background music, play / pause */}

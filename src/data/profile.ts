@@ -18,6 +18,7 @@ export const profile: ProfileData = {
   avatarUrl: '/brand/logo.jpeg',
   links: {
     github: 'https://github.com/mcajas-rdev',
+    repo: 'https://github.com/mcajas-rdev/Portfolio',
     linkedin: 'https://www.linkedin.com/in/mariocajasrodriguez/',
     email: 'mailto:mario@mcajas-r.dev',
     cv: {

@@ -3,6 +3,7 @@ import { domAnimation, LazyMotion } from 'motion/react';
 import { BoxOverlayHost } from '@/components/boxes/BoxOverlayHost';
 import { ClassicPortfolio } from '@/components/classic/ClassicPortfolio';
 import { RetroHud } from '@/components/hud/RetroHud';
+import { TechInspector } from '@/components/hud/TechInspector';
 import { WebGLErrorBoundary } from '@/components/WebGLErrorBoundary';
 import { usePortfolioStore } from '@/store/usePortfolioStore';
 
@@ -16,6 +17,7 @@ export function App() {
     <LazyMotion features={domAnimation}>
       <div className="relative min-h-full bg-stone-950 text-stone-100">
         <RetroHud />
+        <TechInspector />
 
         {mode === 'classic' ? (
           <ClassicPortfolio />

@@ -5,7 +5,7 @@ import type { UiDictionary } from '@/i18n/translations';
 import { usePortfolioStore, type PortfolioState } from '@/store/usePortfolioStore';
 
 type Line =
-  | { kind: 'greeting' | 'lightOn' | 'lightOff' | 'musicOn' | 'musicOff' }
+  | { kind: 'greeting' | 'lightOn' | 'lightOff' | 'musicOn' | 'musicOff' | 'explored' }
   | { kind: 'poke'; index: number };
 
 interface Bubble {
@@ -38,6 +38,10 @@ function pickLine(state: PortfolioState, previous: PortfolioState): Pick<Bubble,
     return { line: { kind: 'greeting' }, duration: GREETING_DURATION };
   }
   if (isBusy(state) || previous.introPhase !== 'ready') return null;
+  // 4/4 tour completed: fires on the close of the last box, so the attic is already in view
+  if (state.celebrationTriggered && !previous.celebrationTriggered) {
+    return { line: { kind: 'explored' }, duration: GREETING_DURATION };
+  }
   if (state.playerPokeCount !== previous.playerPokeCount) {
     return { line: { kind: 'poke', index: state.playerPokeCount - 1 }, duration: POKE_DURATION };
   }
@@ -60,7 +64,8 @@ interface PlayerSpeechBubbleProps {
 
 /**
  * One-line RPG speech bubble above the player: a greeting when the intro ends, a short reaction to
- * the light and music switches, and a rotating line on every tap on the character. Closes at once
+ * the light and music switches, a rotating line on every tap on the character and a thank-you once
+ * the 4 boxes have been explored. Closes at once
  * when a box starts opening (or the intro replays).
  *
  * Mounted inside the player's root group, so drei <Html> follows the walk; always mounted on the
