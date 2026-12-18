@@ -1,10 +1,11 @@
 import { ExternalLink, Github } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
+import { HoloEmblem } from '@/components/boxes/crt/HoloEmblem';
 import { HobbyArtwork } from '@/components/boxes/rpg/HobbyArtwork';
 import { education, experience, hobbies, projects } from '@/data';
 import { useI18n } from '@/i18n/useI18n';
 import { sectionAnchor } from '@/components/classic/classicNav';
-import type { BoxId, HobbyAttributes } from '@/types/portfolio';
+import type { BoxId, HobbyAttributes, ProjectItem } from '@/types/portfolio';
 
 function StackChips({ stack }: { stack: string[] }) {
   if (stack.length === 0) return null;
@@ -95,6 +96,71 @@ export function EducationSection() {
   );
 }
 
+/** Dark tinted square shared by the pixel artwork marks: the accent shows as a hairline and a faint wash. */
+const MARK_FRAME = 'grid h-12 w-12 shrink-0 place-items-center overflow-hidden rounded-md border sm:h-14 sm:w-14';
+
+function markFrameStyle(accent: string): CSSProperties {
+  return {
+    borderColor: `color-mix(in srgb, ${accent} 45%, transparent)`,
+    backgroundColor: `color-mix(in srgb, ${accent} 8%, #0c0a09)`,
+  };
+}
+
+/**
+ * The same identity each project shows in the Box 3 CRT, as flat DOM (no three): the real logo on a
+ * light plate, the attic's own pixel logo, or the SVG pixel-art emblem. Every mark is 48 / 56 px tall.
+ */
+function ProjectMark({ project }: { project: ProjectItem }) {
+  const { t } = useI18n();
+  const alt = t.crt.logoAlt.replace('{name}', project.name);
+
+  if (project.logoUrl) {
+    return (
+      // Navy artwork on transparency: a light plate keeps it legible on the dark page
+      <span className="flex h-12 shrink-0 items-center rounded-md bg-stone-100 px-2 sm:h-14">
+        <img
+          src={project.logoUrl}
+          alt={alt}
+          width={320}
+          height={267}
+          loading="lazy"
+          className="block h-9 w-auto sm:h-11"
+        />
+      </span>
+    );
+  }
+
+  if (project.hologram?.mode === 'pixel-framed') {
+    return (
+      <span className={MARK_FRAME} style={markFrameStyle(project.accentColor)}>
+        <img
+          src={project.hologram.src}
+          alt={alt}
+          width={56}
+          height={56}
+          loading="lazy"
+          className="pixelated block h-full w-full object-cover"
+        />
+      </span>
+    );
+  }
+
+  if (project.emblem) {
+    return (
+      <span
+        role="img"
+        aria-label={alt}
+        className={`${MARK_FRAME} p-1.5`}
+        style={{ ...markFrameStyle(project.accentColor), '--holo': project.accentColor } as CSSProperties}
+      >
+        <HoloEmblem emblem={project.emblem} fallbackLabel={project.iconLabel} />
+      </span>
+    );
+  }
+
+  return null;
+}
+
 export function ProjectsSection() {
   const { locale, t, pick } = useI18n();
   return (
@@ -117,19 +183,7 @@ export function ProjectsSection() {
                   </p>
                 )}
               </div>
-              {project.logoUrl && (
-                // Navy artwork on transparency: a light plate keeps it legible on the dark page
-                <span className="shrink-0 rounded-md bg-stone-100 px-2 py-1.5">
-                  <img
-                    src={project.logoUrl}
-                    alt={t.crt.logoAlt.replace('{name}', project.name)}
-                    width={320}
-                    height={267}
-                    loading="lazy"
-                    className="block h-11 w-auto sm:h-14"
-                  />
-                </span>
-              )}
+              <ProjectMark project={project} />
             </div>
             <p className="text-sm font-medium text-stone-200">{pick(project.tagline)}</p>
             <p className="max-w-[70ch] text-sm leading-relaxed text-stone-400">{pick(project.description)}</p>
